@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -146,7 +147,11 @@ fun WebAppHost(c: AppContainer, page: JsonElement = JsonNull, onReady: () -> Uni
     // 安全区(状态栏 / 导航栏)以 CSS 像素推给网页;键盘弹出时整个 WebView 缩小(imePadding)
     val density = LocalDensity.current
     val dir = LocalLayoutDirection.current
-    val bars = WindowInsets.systemBars
+    // 安全区用"不管系统栏是否显示"的值:查看器打开时会隐藏状态栏 / 导航栏(沉浸),以前网页的安全区跟着变成 0、
+    // 顶栏变矮、列表整体上移 40px,关闭时状态栏分几帧出现,列表又分几步移回来(日志里的"关闭查看器后列表位置偏了 -40px / +23px / +16px")——
+    // 看起来就是关闭图片时闪一下 / 抖一下。网页上的页面从不隐藏系统栏,用固定的值就对了。
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val bars = WindowInsets.systemBarsIgnoringVisibility
     val top = with(density) { bars.getTop(this).toDp().value }
     val bottom = with(density) { bars.getBottom(this).toDp().value }
     val left = with(density) { bars.getLeft(this, dir).toDp().value }

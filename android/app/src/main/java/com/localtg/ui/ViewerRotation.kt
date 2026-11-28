@@ -3,7 +3,6 @@ package com.localtg.ui
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -118,35 +117,57 @@ val LocalTitleSwipe = staticCompositionLocalOf<Modifier> { Modifier }
 @Composable
 internal fun Modifier.pagerDragHandle(pager: PagerState, reverse: Boolean, enabled: Boolean): Modifier {
     val scope = rememberCoroutineScope()
-    val fling = PagerDefaults.flingBehavior(pager)
     val rev by rememberUpdatedState(reverse)
     val on by rememberUpdatedState(enabled)
     val hap = LocalHaptics.current
-    return this.pointerInput(pager, fling) {
+    return this.pointerInput(pager) {
+        // 标题栏是"拖着翻页的把手",不是直接拖内容,所以比直接在图片上滑灵敏得多(以前和翻页共用同一套吸附规则,
+        // 要拖过半屏、或者甩得很快才切换,用户反馈"要滑很远"):
+        //  - 手指移动放大 1.6 倍;
+        //  - 松手时拖过页宽的 12%,或者朝一个方向轻甩(> 300px/s,且确实往那边动了一点)就切到上一个 / 下一个,否则弹回;
+        //  - 收尾用弹簧(无过冲),从当前位置接着走,时长随剩余距离自然变化。
+        val gain = 1.6f
+        val commitFrac = 0.12f
+        val commitVelocity = 300f // px/s
         val vt = VelocityTracker()
         var settle: Job? = null
         var dragging = false
         var buzzed = false
+        var startPage = 0
         detectHorizontalDragGestures(
             onDragStart = { _ ->
                 dragging = on; buzzed = false
-                if (dragging) { settle?.cancel(); vt.resetTracking() }
+                if (dragging) { settle?.cancel(); vt.resetTracking(); startPage = pager.currentPage }
             },
             onDragEnd = {
                 if (dragging) {
                     dragging = false
                     val v = vt.calculateVelocity().x
-                    settle = scope.launch { pager.scroll { with(fling) { performFling(if (rev) v else -v) } } }
+                    val forwardV = if (rev) v else -v // 正 = 往后翻(序号变大)
+                    val moved = pager.currentPage + pager.currentPageOffsetFraction - startPage
+                    val target = when {
+                        moved > commitFrac || (forwardV > commitVelocity && moved > 0.01f) -> startPage + 1
+                        moved < -commitFrac || (forwardV < -commitVelocity && moved < -0.01f) -> startPage - 1
+                        else -> startPage
+                    }.coerceIn(0, (pager.pageCount - 1).coerceAtLeast(0))
+                    if (target != startPage) hap.perform(Hap.Tick)
+                    settle = scope.launch {
+                        pager.animateScrollToPage(target, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f))
+                    }
                 }
             },
             onDragCancel = {
-                if (dragging) { dragging = false; settle = scope.launch { pager.animateScrollToPage(pager.currentPage) } }
+                if (dragging) { dragging = false; settle = scope.launch { pager.animateScrollToPage(startPage) } }
             },
         ) { change, dx ->
             if (!dragging) return@detectHorizontalDragGestures
             change.consume()
             vt.addPosition(change.uptimeMillis, change.position)
-            val consumed = pager.dispatchRawDelta(if (rev) dx else -dx)
+            // 一次拖动最多翻一页(放大之后拖得远也不会一下跳过好几张)
+            val page = pager.layoutInfo.pageSize.coerceAtLeast(1).toFloat()
+            val movedNow = pager.currentPage + pager.currentPageOffsetFraction - startPage
+            val d = ((if (rev) dx else -dx) * gain).coerceIn((-1f - movedNow) * page, (1f - movedNow) * page)
+            val consumed = pager.dispatchRawDelta(d)
             // 拖到头了(第一张 / 最后一张):轻轻提示一下,和翻页到头的手感一致
             if (!buzzed && consumed == 0f && kotlin.math.abs(dx) > 0.5f && kotlin.math.abs(pager.currentPageOffsetFraction) < 0.001f) { buzzed = true; hap.perform(Hap.Reject) }
         }

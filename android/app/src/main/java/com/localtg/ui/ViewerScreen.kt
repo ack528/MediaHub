@@ -248,13 +248,14 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
     // The queue owns return policy: group shuffle pins its start; other queues follow the current item.
     LaunchedEffect(feed, cur.id) { feed.returnPosition(cur)?.let { c.viewerReturn.value = it } }
 
-    // 控制条隐藏 → 沉浸模式(隐藏状态栏和导航栏);离开时恢复
-    DisposableEffect(ui.chrome, inPip) {
+    // 控制条隐藏 → 沉浸模式(隐藏状态栏和导航栏);开始收回时就显示出来(和收回动画同时淡入,不在动画结束后突然出现);离开时恢复
+    val closing = LocalViewerClosing.current
+    DisposableEffect(ui.chrome, inPip, closing) {
         val w = act?.window
         if (w != null) {
             val ctl = WindowCompat.getInsetsController(w, w.decorView)
             ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (!ui.chrome || inPip) ctl.hide(WindowInsetsCompat.Type.systemBars()) else ctl.show(WindowInsetsCompat.Type.systemBars())
+            if ((!ui.chrome || inPip) && !closing) ctl.hide(WindowInsetsCompat.Type.systemBars()) else ctl.show(WindowInsetsCompat.Type.systemBars())
         }
         onDispose { }
     }
