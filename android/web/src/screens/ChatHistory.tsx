@@ -71,7 +71,7 @@ export function HistorySheet({
                 <div className="overflow-hidden rounded-2xl bg-surface-secondary">
                   {entries.map((e, i) => (
                     <div key={e.savedAt} className={`flex items-center gap-2 px-3 py-2.5 ${i ? "border-t border-separator" : ""}`}>
-                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => restore(e.view)}>
+                      <button type="button" data-press="dim" className="min-w-0 flex-1 rounded-lg text-left" onClick={() => restore(e.view)}>
                         <p className="truncate text-sm">{e.view.itemName || "(未知文件)"}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted">
                           <span className="tabular-nums">{formatDateTime(e.savedAt)}</span>

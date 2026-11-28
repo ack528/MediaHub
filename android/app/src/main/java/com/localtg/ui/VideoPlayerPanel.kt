@@ -38,6 +38,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,11 +121,22 @@ internal fun PlayerMenuHost(
     }
 }
 
+/**
+ * 菜单里可点的一行:深色浮层上用白色水波纹(默认的波纹颜色跟随内容色,在深灰底上几乎看不见,点了像没反应);
+ * kind = 点下时的震动(开关、单选这种"改了一个值"的操作才震;进入二级页不震,照 Android 的触感准则:少即是多)。
+ */
+@Composable
+private fun Modifier.menuClick(kind: Hap? = null, onClick: () -> Unit): Modifier {
+    val hap = LocalHaptics.current
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    return this.clickable(interactionSource = src, indication = androidx.compose.material3.ripple(color = Color.White)) { kind?.let { hap.perform(it) }; onClick() }
+}
+
 /** 一行:名称 + 当前值(右对齐,弱化色)+ 右侧固定宽度的箭头位(没有箭头的行也留着,数值才会和别的行右对齐)。 */
 @Composable
 internal fun MenuRow(title: String, value: String? = null, arrow: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = RowMin).clip(Vx.RowShape).clickable(onClick = onClick).padding(horizontal = PadX, vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = RowMin).clip(Vx.RowShape).menuClick(onClick = onClick).padding(horizontal = PadX, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, color = Vx.Fg, style = Vx.BodyMedium, maxLines = 1, modifier = Modifier.weight(1f))
@@ -161,7 +173,7 @@ internal fun MenuLabel(text: String) {
 internal fun MenuOptions(options: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
     options.forEachIndexed { i, (label, selected) ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = RowMin).clip(Vx.RowShape).clickable { onPick(i) }.padding(horizontal = PadX, vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = RowMin).clip(Vx.RowShape).menuClick(Hap.Tick) { onPick(i) }.padding(horizontal = PadX, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, color = if (selected) Vx.Accent else Vx.Fg, style = if (selected) Vx.BodyMedium else Vx.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -181,12 +193,15 @@ internal fun MenuChips(options: List<String>, selected: Int, onSelect: (Int) -> 
     ) {
         options.forEachIndexed { i, label ->
             val on = i == selected
+            // 选中块颜色渐变过去(以前是瞬间换),点下轻震
+            val bg by androidx.compose.animation.animateColorAsState(if (on) Vx.Segment else Color.Transparent, androidx.compose.animation.core.tween(180), label = "chip")
+            val fg by androidx.compose.animation.animateColorAsState(if (on) Vx.Fg else Vx.Muted, androidx.compose.animation.core.tween(180), label = "chipText")
             Box(
-                Modifier.weight(1f).clip(CircleShape).background(if (on) Vx.Segment else Color.Transparent)
-                    .clickable { onSelect(i) }.heightIn(min = 32.dp),
+                Modifier.weight(1f).clip(CircleShape).background(bg)
+                    .menuClick(Hap.Tick) { onSelect(i) }.heightIn(min = 32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (on) Vx.Fg else Vx.Muted, style = Vx.Small.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                Text(label, color = fg, style = Vx.Small.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
             }
         }
     }
@@ -196,12 +211,13 @@ internal fun MenuChips(options: List<String>, selected: Int, onSelect: (Int) -> 
 @Composable
 internal fun MenuSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = RowMin).clip(Vx.RowShape).clickable { onChange(!checked) }.padding(start = PadX, end = PadX - 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = RowMin).clip(Vx.RowShape).menuClick(Hap.Click) { onChange(!checked) }.padding(start = PadX, end = PadX - 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, color = Vx.Fg, style = Vx.BodyMedium, modifier = Modifier.weight(1f))
+        val hapS = LocalHaptics.current
         Switch(
-            checked, onChange, modifier = Modifier.padding(start = 8.dp).scale(0.8f),
+            checked, { v -> hapS.perform(Hap.Click); onChange(v) }, modifier = Modifier.padding(start = 8.dp).scale(0.8f),
             colors = SwitchDefaults.colors(
                 checkedTrackColor = Vx.Accent, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
                 uncheckedTrackColor = Vx.Segment, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,

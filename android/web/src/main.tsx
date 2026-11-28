@@ -5,6 +5,9 @@ import { Button, Spinner } from "@heroui/react";
 import { call, errorText, inApp } from "./lib/bridge";
 import type { BootInfo } from "./lib/types";
 import { App } from "./App";
+import { installPressFeedback } from "./lib/press";
+
+installPressFeedback(); // 按压反馈:见 lib/press.ts
 
 // 设备分档(Telegram 的做法:低端机不是一起卡,而是少做点):核数少 / 内存小的设备关掉装饰性动画
 {

@@ -50,7 +50,7 @@ export function ListRow({
   const cls = `flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left ${className}`;
   if (!onPress) return <div className={cls}>{body}</div>;
   return (
-    <button type="button" disabled={disabled} onClick={onPress} className={`${cls} transition-colors active:bg-default disabled:opacity-50`}>
+    <button type="button" data-press="row" disabled={disabled} onClick={onPress} className={`${cls} disabled:opacity-50`}>
       {body}
     </button>
   );

@@ -86,6 +86,25 @@ img { -webkit-user-drag: none; }
   100% { opacity: 1; transform: none; }
 }
 
+/*
+ * 按压反馈(lib/press.ts 加的 data-pressing):按下要快(60~90ms 内就到位),松开慢一点淡回去(约 200ms),
+ * 和原生列表 / iOS 高亮的手感一致。row = 整行变灰;tile = 缩略图里的图片微缩并压暗(格子本身不动,返回动画的落点不受影响);
+ * card = 整张卡片微缩;dim = 压暗(圆角气泡、文字按钮)。
+ */
+[data-press] { -webkit-tap-highlight-color: transparent; }
+[data-press="row"] { transition: background-color 200ms ease-out; }
+[data-press="row"][data-pressing] { background-color: var(--default); transition-duration: 60ms; }
+[data-press="tile"] .press-scale { transition: transform 260ms cubic-bezier(0.2, 0, 0, 1), filter 200ms ease-out; }
+[data-press="tile"][data-pressing] .press-scale { transform: scale(0.96); filter: brightness(0.88); transition-duration: 90ms; }
+[data-press="card"] { transition: transform 260ms cubic-bezier(0.2, 0, 0, 1), filter 200ms ease-out; }
+[data-press="card"][data-pressing] { transform: scale(0.98); filter: brightness(0.94); transition-duration: 90ms; }
+[data-press="dim"] { transition: filter 200ms ease-out, opacity 200ms ease-out; }
+[data-press="dim"][data-pressing] { filter: brightness(0.86); transition-duration: 60ms; }
+.dark [data-press="dim"][data-pressing] { filter: brightness(1.2); }
+@media (prefers-reduced-motion: reduce) {
+  [data-press="tile"][data-pressing] .press-scale, [data-press="card"][data-pressing] { transform: none; }
+}
+
 /* 查看器正在看的那一格:滚到看得见的地方时留出顶栏的高度 */
 [data-item] { scroll-margin-top: calc(var(--sat) + 72px); scroll-margin-bottom: calc(var(--sab) + 16px); }
 

@@ -221,7 +221,7 @@ export function FoldersScreen() {
           <div>
             {/* 置顶的特殊"会话":随机浏览(全部页随机所有盘符,盘符页只随机这个盘符) */}
             <button type="button" onClick={() => nav.push({ name: "random", params: { label: label === "all" ? null : label, roots } })}
-              className="flex w-full items-center gap-3 px-4 text-left transition-colors active:bg-default">
+              data-press="row" className="flex w-full items-center gap-3 px-4 text-left">
               <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-accent text-white shadow-surface"><Shuffle className="size-6" /></span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-3">
                 <span className="truncate font-medium">{label === "all" ? "随机浏览" : `随机浏览 · ${label}`}</span>
@@ -291,7 +291,7 @@ function DialogRow({ d, recent, first, onOpen }: { d: Dialog; recent?: string; f
   const sub = settings.dialogSubtitle === "path" ? d.pathDisplay : settings.dialogSubtitle === "none" ? null : recent ?? "暂无浏览记录";
   return (
     <button type="button" onClick={onOpen}
-      className="flex w-full min-w-0 items-center gap-3 px-4 text-left transition-colors active:bg-default">
+      data-press="row" className="flex w-full min-w-0 items-center gap-3 px-4 text-left">
       <Avatar className="size-12 shrink-0 rounded-xl">
         {cover && <Avatar.Image src={cover} alt="" loading="lazy" className="object-cover" />}
         <Avatar.Fallback className={`rounded-xl font-semibold text-white ${gradientFor(d.title)}`}>{d.title.slice(0, 1)}</Avatar.Fallback>

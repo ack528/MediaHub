@@ -336,7 +336,7 @@ fun VideoPage(
         val loudness = arrayOfNulls<android.media.audiofx.LoudnessEnhancer>(1)
         if (isCurrent && resumeMs >= 0 && !blocked && compatChecked) {
             meter.reset()
-            // 自动音量均衡:这个视频上次收敛的系数直接拿来用(没有就从 ×1 开始,开头 2 秒内快速收敛)
+            // 自动音量均衡:这个视频上次测好的系数直接拿来用(从第一帧起就固定);没有就开头约 3 秒有声内容测一次、之后固定
             val norm = LoudnessNormalizer(LoudnessMemory.get(ctx, item.id)).apply { enabled = c.settings.value.volumeNormalize }
             normalizer = norm
             val pl = createPlayer(ctx, c, c.settings.value, useSoftware, modeOverride, meter, norm)
@@ -464,7 +464,7 @@ fun VideoPage(
         onDispose {
             disposed = true
             runCatching { loudness[0]?.release() }
-            normalizer?.let { n -> if (n.converged) LoudnessMemory.put(ctx, item.id, n.gainDb) }
+            normalizer?.let { n -> n.memoryDb()?.let { LoudnessMemory.put(ctx, item.id, it) } }
             normalizer = null
             p?.let { pl ->
                 // 保存进度:播放不足 5 秒或快播完时视为没看,清除记录
@@ -1399,8 +1399,8 @@ fun VideoPage(
                         MenuRow("倍速", speedText) { panel = "speed" }
                         MenuRow("字幕", if (subOpts.isEmpty()) "无" else if (subOff) "关闭" else subOpts.firstOrNull { it.selected }?.label) { panel = "sub" }
                         MenuRow("音轨", audioOpts.firstOrNull { it.selected }?.label ?: "—") { panel = "audio" }
-                        // 自动音量均衡:标题后面是当前的内部系数(×1.0 = 原样;不影响系统音量条)
-                        val gain = normalizer?.let { n -> if (cfg.volumeNormalize) "  ×" + "%.1f".format(LoudnessNormalizer.dbToLin(n.gainDb)) else "" } ?: ""
+                        // 自动音量均衡:标题后面是这个视频固定下来的系数(×1.0 = 原样;和系统音量无关,调音量时不会变);开头几秒还在测时显示"测量中"
+                        val gain = normalizer?.let { n -> if (!cfg.volumeNormalize) "" else n.lockedDb?.let { "  ×" + "%.1f".format(LoudnessNormalizer.dbToLin(it)) } ?: "  测量中" } ?: ""
                         MenuSwitch("音量均衡$gain", cfg.volumeNormalize) { on -> c.settings.update { copy(volumeNormalize = on) } }
                         MenuDivider()
                         MenuRow("画面比例", when (resize) { "fit" -> "适应屏幕"; "zoom" -> "裁剪填满"; else -> "拉伸填满" }, arrow = false) {

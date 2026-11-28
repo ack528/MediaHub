@@ -90,7 +90,7 @@ export function Onboarding() {
             <Card.Content className="gap-0 p-0">
               {session.servers.map((e) => (
                 <div key={e.id}>
-                  <button type="button" onClick={() => pick(e)} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left active:bg-default">
+                  <button type="button" data-press="row" onClick={() => pick(e)} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left">
                     <span className="grid size-9 place-items-center rounded-full bg-accent-soft text-accent"><Server className="size-4" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{e.name}</span>

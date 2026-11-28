@@ -228,7 +228,8 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
         call<{ view: DialogView | null; from: string }>("view.load", { dialogId: id }).catch(() => null),
         initial,
       ]);
-      if (!alive || openingInteracted.current || gen.current !== initialGen || optsRef.current !== startOpts || !remote?.view) return;
+      // 只接受别的设备留下的位置:本机自己的位置以本机记录为准(以前服务器上的那条可能是本机一次迟到的旧推送,打开后列表会被它拉走)
+      if (!alive || openingInteracted.current || gen.current !== initialGen || optsRef.current !== startOpts || !remote?.view || !remote.from) return;
       const nextOpts = options(remote.view);
       const nextAnchor = remote.view.itemId ?? null;
       const nextOffset = remote.view.offsetPx ?? 0;
@@ -666,7 +667,7 @@ function MasonryColumn({ items, width, onOpen }: { items: Item[]; width: number;
 function FeedCard({ item, width, onOpen }: { item: Item; width: number; onOpen: () => void }) {
   const ratio = Math.min(2, Math.max(0.5, aspectOf(item)));
   return (
-    <button type="button" data-item={item.id} onClick={onOpen} onPointerDown={(e) => prewarmThumb(item, e.currentTarget)} className="block w-full text-left transition-transform active:scale-[0.98]">
+    <button type="button" data-item={item.id} onClick={onOpen} onPointerDown={(e) => prewarmThumb(item, e.currentTarget)} data-press="card" className="block w-full text-left">
       <div data-hero className="relative overflow-hidden rounded-xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }}>
         <Thumb item={item} width={width} className="absolute inset-0" />
         <SelectMark id={item.id} />
@@ -719,7 +720,7 @@ function TimelineBubble({ item, width, widthPct, onOpen }: { item: Item; width: 
   const press = useLongPress(onOpen);
   return (
     <div data-item={item.id} style={{ width: `${widthPct}%` }}>
-      <button type="button" data-hero className="relative block w-full overflow-hidden rounded-2xl bg-surface-tertiary active:opacity-90" style={{ aspectRatio: String(ratio) }} {...press}
+      <button type="button" data-hero data-press="dim" className="relative block w-full overflow-hidden rounded-2xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }} {...press}
         onPointerDown={(e) => { press.onPointerDown(e); prewarmThumb(item, e.currentTarget); }}>
         <Thumb item={item} width={width} className="absolute inset-0" />
         <SelectMark id={item.id} />

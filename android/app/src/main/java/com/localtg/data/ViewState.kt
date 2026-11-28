@@ -79,9 +79,9 @@ class ViewStateStore(private val ctx: Context, private val ns: () -> String = { 
             }
         }
     }
-    suspend fun save(dialogId: String, v: DialogView, prefix: String = ns()) {
+    suspend fun save(dialogId: String, v: DialogView, at: Long = System.currentTimeMillis(), prefix: String = ns()) {
         runCatching {
-            ctx.viewDataStore.edit { it[key(dialogId, prefix)] = AppJson.encodeToString(v.copy(savedAt = System.currentTimeMillis())) }
+            ctx.viewDataStore.edit { it[key(dialogId, prefix)] = AppJson.encodeToString(v.copy(savedAt = at)) }
         }
     }
 

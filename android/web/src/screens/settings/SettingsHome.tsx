@@ -44,7 +44,7 @@ export function SettingsHome() {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pt-2">
         <div className="px-4">
           <Card className="rounded-3xl">
-            <button type="button" className="flex w-full min-w-0 flex-col gap-3 text-left" onClick={() => nav.push({ name: "settings", params: { section: "account" } })}>
+            <button type="button" data-press="card" className="flex w-full min-w-0 flex-col gap-3 text-left" onClick={() => nav.push({ name: "settings", params: { section: "account" } })}>
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar size="lg" className="shrink-0">
                   <Avatar.Fallback className={`${gradientFor(cur?.name ?? "本地")} font-semibold text-white`}>{(cur?.name ?? "本").slice(0, 1)}</Avatar.Fallback>

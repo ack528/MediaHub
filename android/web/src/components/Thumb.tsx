@@ -5,6 +5,7 @@ import { thumbHashUrl } from "../lib/thumbhash";
 import type { Item } from "../lib/types";
 import { SelectMark } from "../lib/select";
 import { prewarmThumb } from "../lib/hero";
+import { haptic } from "../lib/bridge";
 
 /** 缩略图:ThumbHash 模糊底图先显示,图片到了淡入;WebP 缩略图失败时退回原图。 */
 export function Thumb({ item, width, className = "", fit = "cover" }: { item: Item; width: number; className?: string; fit?: "cover" | "contain" }) {
@@ -68,12 +69,13 @@ function MediaTileInner({
       type="button"
       data-item={item.id}
       data-hero
+      data-press="tile"
       className={`group relative block w-full overflow-hidden text-left outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
       style={style}
       {...press}
       onPointerDown={(e) => { press.onPointerDown(e); prewarmThumb(item, e.currentTarget); }}
     >
-      <Thumb item={item} width={width} className="size-full transition-transform duration-150 group-active:scale-[0.97]" />
+      <Thumb item={item} width={width} className="press-scale size-full" />
       {(isVideo || item.type === "gif") && (
         <span className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
           {isVideo ? (
@@ -106,7 +108,8 @@ export function useLongPress(onPress: () => void, onLong?: () => void) {
   return {
     onPointerDown: (e: React.PointerEvent) => {
       state.long = false; state.x = e.clientX; state.y = e.clientY;
-      if (onLong) state.timer = window.setTimeout(() => { state.long = true; state.timer = 0; onLong(); }, 500);
+      // 长按被识别时震一下(Android 的 LONG_PRESS 反馈),手指还按着就知道已经触发了
+      if (onLong) state.timer = window.setTimeout(() => { state.long = true; state.timer = 0; haptic("Long"); onLong(); }, 500);
     },
     onPointerMove: (e: React.PointerEvent) => { if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 10) clear(); },
     onPointerUp: clear,

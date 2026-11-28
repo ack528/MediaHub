@@ -532,15 +532,22 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
 
     private suspend fun saveView(dialogId: String, view: DialogView, now: Boolean) {
         if (!c.settings.value.rememberPosition) return
-        val v = view.copy(device = Build.MODEL)
-        c.viewState.save(dialogId, v)
+        // 本机保存的时间就是这条位置的时间,推给服务器也用它(服务器只收比已有记录新的)。
+        // 以前推送时才取当前时间:滚动后 1.5 秒的延迟推送如果晚于"离开群组时的立即推送"才到,旧位置反而带着更新的时间盖掉了新位置,
+        // 下次打开先显示本机的位置,随后又被服务器上这条"更新"的旧位置拉走 —— 看起来就是打开群组后列表自己移动。
+        val at = System.currentTimeMillis()
+        val v = view.copy(device = Build.MODEL, savedAt = at)
+        c.viewState.save(dialogId, v, at)
         if (c.isLocal) { c.viewState.checkpoint(dialogId, v); return }
         val startBase = c.session.session.value?.baseUrl
-        c.scope.launch {
+        synchronized(pendingPush) { pendingPush.remove(dialogId)?.cancel() } // 同一个群组只推最新的一条
+        val job = c.scope.launch {
             if (!now) kotlinx.coroutines.delay(1500)
             if (c.isLocal || c.session.session.value?.baseUrl != startBase) return@launch
-            runCatching { c.api.putDialogView(dialogId, v) }.onFailure { AppLog.d("web", "同步浏览位置失败: ${it.message}") }
+            runCatching { c.api.putDialogView(dialogId, v, at) }.onFailure { if (it !is kotlinx.coroutines.CancellationException) AppLog.d("web", "同步浏览位置失败: ${it.message}") }
         }
+        synchronized(pendingPush) { pendingPush[dialogId] = job }
+        job.invokeOnCompletion { synchronized(pendingPush) { if (pendingPush[dialogId] === job) pendingPush.remove(dialogId) } }
     }
 
     // ---------------------------------------------------------------- 查看器(原生)
@@ -773,6 +780,9 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
     }
 
     companion object {
+        /** 每个群组还没推出去的浏览位置(每个页面一个 WebBridge,离开群组时的推送和之前的延迟推送可能在不同实例里,所以放在进程级) */
+        private val pendingPush = HashMap<String, Job>()
+
         /** 文件被删除(手机端):所有打开着的列表把它们去掉。 */
         fun notifyDeleted(ids: List<String>) {
             if (ids.isEmpty()) return
