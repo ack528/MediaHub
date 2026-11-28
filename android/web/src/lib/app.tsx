@@ -86,6 +86,9 @@ export function AppProvider({ boot, children }: { boot: BootInfo; children: Reac
     if (inApp) call("app.bars", { light: !dark }).catch(() => {});
   }, [dark]);
 
+  // 设置里关掉动画:网页里的装饰动画(入场、按压缩放)一起关掉(见 index.css 的 .motion-off)
+  useEffect(() => { document.documentElement.classList.toggle("motion-off", settings.motion === "off"); }, [settings.motion]);
+
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }) as Settings);
     call<Settings>("settings.update", { patch }).then(setSettings).catch(() => {});

@@ -281,6 +281,7 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val cfg = LocalSettings.current
+    val hapNav = LocalHaptics.current
     val animate = cfg.motion != Motion.OFF
     val density = LocalDensity.current.density
     // 转屏过渡(见 ViewerRotation.kt):查看器打开期间关掉系统的转屏动画,由查看器自己把画面从旧方向转过来
@@ -574,6 +575,7 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
                                 val start = hero.dragOffset // 弹回途中又抓住:接着当前位置
                                 var total = Offset.Zero
                                 var dragging = false
+                                var armed = false // 已经拖过"松手就关闭"的距离(越过 / 退回时各轻震一下)
                                 while (true) {
                                     val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                                     if (ev.changes.count { it.pressed } > 1) { // 第二根手指:交给缩放
@@ -603,6 +605,8 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
                                     if (dragging) {
                                         ch.consume()
                                         hero.dragOffset = start + total
+                                        val far = kotlin.math.abs(hero.dragOffset.y) > full.height * 0.08f
+                                        if (far != armed) { armed = far; hapNav.perform(if (far) Hap.Threshold else Hap.ThresholdOff) }
                                     }
                                 }
                             }

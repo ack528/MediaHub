@@ -78,7 +78,7 @@ export function DateScrubber({ scroller, top, range, onJump }: {
     const fr = fracAt(e.clientY);
     setDrag(fr);
     const m = monthLabel(at(fr));
-    if (m !== lastMonth.current) { lastMonth.current = m; haptic("Tick"); }
+    if (m !== lastMonth.current) { lastMonth.current = m; haptic("Segment"); } // 跨月:最轻的刻度
   };
   const up = (e: React.PointerEvent, cancel = false) => {
     if (!dragging) return;

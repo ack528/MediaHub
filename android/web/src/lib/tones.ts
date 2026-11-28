@@ -13,19 +13,3 @@ export const TONE_BADGE: Record<Tone, string> = {
   pink: "bg-pink-500/15 text-pink-600 dark:text-pink-300",
   neutral: "bg-default text-default-foreground",
 };
-
-const GRADIENTS = [
-  "from-sky-400 to-indigo-500",
-  "from-emerald-400 to-teal-500",
-  "from-violet-400 to-fuchsia-500",
-  "from-amber-400 to-orange-500",
-  "from-rose-400 to-pink-500",
-  "from-cyan-400 to-blue-500",
-];
-
-/** 按名字固定挑一个渐变(同一个文件夹每次颜色一样)。 */
-export function gradientFor(key: string): string {
-  let h = 0;
-  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `bg-gradient-to-br ${GRADIENTS[h % GRADIENTS.length]}`;
-}

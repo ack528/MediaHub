@@ -85,7 +85,13 @@ export function peek<T = any>(path: string, groupFallback = false): Promise<T | 
   return call<T | null>("peek", { path, groupFallback });
 }
 
-export function haptic(kind: "Tick" | "Click" | "Long" | "Confirm" | "Reject" = "Tick") { if (inApp) call("app.haptic", { kind }).catch(() => {}); }
+/**
+ * 震动(种类见原生 Haptics.kt 的 Hap):Tick 翻页 / 步进,Segment 分段选择,ToggleOn / ToggleOff 开关,
+ * Threshold / ThresholdOff 拖过 / 退回阈值,Long 长按触发,Confirm 完成,Reject 到头了 / 失败,Click 普通按钮。
+ * 导航点击、滚动不震(Android 触感准则:少即是多)。
+ */
+export type HapticKind = "Tick" | "Click" | "Long" | "Confirm" | "Reject" | "Segment" | "ToggleOn" | "ToggleOff" | "Threshold" | "ThresholdOff";
+export function haptic(kind: HapticKind = "Tick") { if (inApp) call("app.haptic", { kind }).catch(() => {}); }
 
 export function query(params: Record<string, string | number | boolean | null | undefined>): string {
   const q = new URLSearchParams();

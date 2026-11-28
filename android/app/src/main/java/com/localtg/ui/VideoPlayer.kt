@@ -100,6 +100,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 
 /** 查看器级别的界面状态,所有页共享(控制条显示、锁定、方向、睡眠定时)。 */
 class ViewerUi {
@@ -702,13 +705,22 @@ fun VideoPage(
     var tapUntil by remember { mutableLongStateOf(0L) }
     var longPress by remember { mutableStateOf(false) }
 
-    fun seekBy(sign: Int, steps: Int) {
+    // 双击快进快退的波纹(VLC 的做法):点的那一侧出现半圆的浅色区域、从手指处扩散的波纹、三个依次亮起的箭头和累计秒数
+    var seekFx by remember { mutableStateOf<SeekFx?>(null) }
+    LaunchedEffect(seekFx?.seq) { if (seekFx != null) { delay(750); seekFx = null } } // 最后一次点击 750ms 后收起
+
+    /**
+     * 每点一次跳一步(seekStep 秒),显示的是这一串连续点击的累计秒数。
+     * 以前第 n 次点击跳 n 步(1 + 2 + 3…),提示写着 "+30 秒" 实际跳了 60 秒。
+     */
+    fun seekBy(sign: Int, total: Int, at: androidx.compose.ui.geometry.Offset) {
         val p = pl ?: return
         hap.perform(Hap.Tick)
         val dur = p.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
-        val target = (p.currentPosition + sign * steps * seekStep * 1000L).coerceIn(0, dur)
+        val target = (p.currentPosition + sign * seekStep * 1000L).coerceIn(0, dur)
         p.seekTo(target)
-        showHud(Hud(null, (if (sign > 0) "▶▶ +" else "◀◀ −") + steps * seekStep + " 秒"))
+        hud = null
+        seekFx = SeekFx(sign, total * seekStep, at, (seekFx?.seq ?: 0) + 1)
     }
 
     val showControls = ui.chrome && !inPip
@@ -903,10 +915,12 @@ fun VideoPage(
             Modifier.fillMaxSize()
                 .pointerInput(locked, gestures, seekStep) {
                     detectTapGestures(
-                        onTap = {
+                        onTap = { off ->
                             val now = android.os.SystemClock.elapsedRealtime()
-                            if (gestures && tapSide != 0 && now < tapUntil) { // VLC:双击后继续点击,累加快进快退
-                                tapAccum++; tapUntil = now + 600; seekBy(tapSide, tapAccum)
+                            // VLC / NewPipe:双击之后继续点同一侧,每点一次再跳一步(连击窗口 600ms,每点一次重新计时)
+                            val sameSide = (tapSide < 0 && off.x < size.width / 2f) || (tapSide > 0 && off.x >= size.width / 2f)
+                            if (gestures && tapSide != 0 && now < tapUntil && sameSide) {
+                                tapAccum++; tapUntil = now + 600; seekBy(tapSide, tapAccum, off)
                             } else ui.chrome = !ui.chrome
                         },
                         onDoubleTap = { off ->
@@ -919,7 +933,7 @@ fun VideoPage(
                                 showHud(Hud(if (pl?.isPlaying == true) HeroIcons.Play else HeroIcons.Pause, if (pl?.isPlaying == true) "播放" else "暂停"))
                             } else {
                                 tapSide = side; tapAccum = 1; tapUntil = android.os.SystemClock.elapsedRealtime() + 600
-                                seekBy(side, 1)
+                                seekBy(side, 1, off)
                             }
                         },
                         onLongPress = {
@@ -946,17 +960,25 @@ fun VideoPage(
                 .pointerInput(gestures, cfg.swipeSeek, cfg.swipeSpanSec, cfg.gestureSense) {
                     if (!gestures) return@pointerInput
                     // VLC:左半屏上下 = 亮度,右半屏上下 = 音量,水平滑动 = 快进快退
-                    var axis = 0 // 0 未定,1 水平,2 垂直
+                    var axis = 0 // 0 未定,1 水平,2 垂直,-1 从屏幕边缘开始(不处理)
                     var left = true
                     var startPos = 0L
                     var dx = 0f
                     var acc = 0f
                     var startVal = 0f
+                    var lastStep = 0      // 亮度 / 音量上一次所在的 10% 刻度
+                    var atBound = false   // 已经顶到 0% / 100% 提示过了
+                    var lastBucket = 0L   // 横滑快进:上一次所在的 10 秒刻度
+                    val edge = 24.dp.toPx()
                     detectDragGestures(
                         onDragStart = { off ->
-                            axis = 0; dx = 0f; acc = 0f; left = off.x < size.width / 2f
+                            axis = 0; dx = 0f; acc = 0f; left = off.x < size.width / 2f; atBound = false
+                            // 从左右 24dp 以内(系统返回手势的区域)、上下 5% 以内(状态栏 / 导航栏)开始的不算(VLC、mpv 的做法)
+                            if (off.x < edge || off.x > size.width - edge || off.y < size.height * 0.05f || off.y > size.height * 0.95f) axis = -1
                             startPos = pl?.currentPosition ?: 0L
+                            lastBucket = startPos / 10_000
                             startVal = if (left) curBrightness() else audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            lastStep = (startVal * 10).toInt()
                         },
                         onDragEnd = {
                             if (axis == 1 && cfg.swipeSeek) pl?.let { p ->
@@ -967,6 +989,7 @@ fun VideoPage(
                         },
                         onDragCancel = { hud = null; axis = 0 },
                     ) { change, d ->
+                        if (axis == -1) return@detectDragGestures
                         if (axis == 0) {
                             dx += d.x; acc += d.y
                             if (abs(dx) > 24f || abs(acc) > 24f) {
@@ -979,12 +1002,21 @@ fun VideoPage(
                                 val dur = pl?.duration ?: 0L
                                 val target = (startPos + (dx / size.width * cfg.swipeSpanSec * 1000f).toLong()).coerceIn(0, if (dur > 0) dur else Long.MAX_VALUE)
                                 val delta = target - startPos
+                                // 每跨过一个 10 秒刻度轻轻一下(SEGMENT_FREQUENT_TICK 的手感),拖得快时由 Haptics 限频
+                                val bucket = target / 10_000
+                                if (bucket != lastBucket) { lastBucket = bucket; hap.perform(Hap.Segment) }
                                 showHud(Hud(null, (if (delta >= 0) "+" else "−") + fmt(abs(delta)) + "   " + fmt(target) + " / " + fmt(dur)))
                                 hudTick = Int.MAX_VALUE / 2 - 1
                             }
                         } else {
                             acc -= d.y
-                            val v = (startVal + acc / size.height * cfg.gestureSense).coerceIn(0f, 1f)
+                            val raw = startVal + acc / size.height * cfg.gestureSense
+                            val v = raw.coerceIn(0f, 1f)
+                            // 每过一个 10% 刻度轻震;推到 0% / 100% 之外再推一下时提示到头了(一次)
+                            val step = (v * 10).toInt()
+                            if (step != lastStep) { lastStep = step; hap.perform(Hap.Segment) }
+                            val beyond = raw < -0.02f || raw > 1.02f
+                            if (beyond && !atBound) { atBound = true; hap.perform(Hap.Reject) } else if (!beyond) atBound = false
                             if (left) {
                                 act?.window?.let { w -> w.attributes = w.attributes.also { it.screenBrightness = v.coerceAtLeast(0.01f) } }
                                 showHud(Hud(HeroIcons.Brightness, "亮度 ${(v * 100).roundToInt()}%", v))
@@ -1046,12 +1078,21 @@ fun VideoPage(
             }
         }
 
-        // HUD(手势提示)
-        hud?.let { h ->
+        // 双击快进快退的波纹(在提示条下面一层)
+        SeekRipple(seekFx)
+
+        // HUD(手势提示):出现时从 0.92 放大淡入(120~160ms),消失时淡出(140ms),不再是硬切
+        val lastHud = remember { arrayOfNulls<Hud>(1) }
+        if (hud != null) lastHud[0] = hud
+        AnimatedVisibility(
+            hud != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp),
+            enter = fadeIn(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(160, easing = VxMotion.Decelerate), initialScale = 0.92f),
+            exit = fadeOut(androidx.compose.animation.core.tween(140)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(140), targetScale = 0.96f),
+        ) {
+          lastHud[0]?.let { h ->
             // 网页 Toast 同款:深色浮层胶囊、14sp 中粗、进度用强调色
             Row(
-                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp)
-                    .shadow(12.dp, CircleShape).clip(CircleShape).background(Vx.Overlay).padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.shadow(12.dp, CircleShape).clip(CircleShape).background(Vx.Overlay).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 h.icon?.let { Icon(it, null, tint = Vx.Fg, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
@@ -1063,6 +1104,7 @@ fun VideoPage(
                     }
                 }
             }
+          }
         }
 
         // 播完提示
@@ -1073,7 +1115,7 @@ fun VideoPage(
         // ---------------- 顶栏(返回、标题、字幕(有才显示)、更多;其余选项都在「更多」的右上角浮层里)
         AnimatedVisibility(
             rememberChromeState(ui, showControls), Modifier.align(Alignment.TopStart).rotationChromeFade(rotFx),
-            enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically { -it / 2 },
+            enter = VxMotion.barEnter(top = true), exit = VxMotion.barExit(top = true),
         ) {
             Row(
                 // 标题栏上左右拖动 = 拖着翻页(画面上的横滑是快进快退;锁定时不翻)
@@ -1102,7 +1144,7 @@ fun VideoPage(
         // ---------------- 底部(VLC:进度条 + 锁 / 上一个 / 快退 / 播放 / 快进 / 下一个 / 比例)
         AnimatedVisibility(
             rememberChromeState(ui, showControls), Modifier.align(Alignment.BottomStart).rotationChromeFade(rotFx),
-            enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
+            enter = VxMotion.barEnter(top = false), exit = VxMotion.barExit(top = false),
         ) {
             Column(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
@@ -1502,6 +1544,8 @@ private fun RoundBtn(icon: ImageVector, desc: String, size: androidx.compose.ui.
 @Composable
 private fun SeekBar(player: ExoPlayer, remaining: Boolean, backMs: Long, sensitivity: Float, onToggleRemaining: () -> Unit) {
     val accent = Vx.Accent
+    val hapS = LocalHaptics.current
+    var lastBucket by remember { mutableLongStateOf(-1L) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var buf by remember { mutableLongStateOf(0L) }
@@ -1564,6 +1608,7 @@ private fun SeekBar(player: ExoPlayer, remaining: Boolean, backMs: Long, sensiti
                             //  - 拖过的地方都进视频缓存,来回拖不会重复下载。轻点进度条仍是直接跳到点的位置。
                             onDragStart = { off ->
                                 if (dur > 0) {
+                                    lastBucket = -1L
                                     dragging = true
                                     dragStartX = off.x
                                     dragStartFrac = (pos.toFloat() / dur).coerceIn(0f, 1f)
@@ -1591,6 +1636,10 @@ private fun SeekBar(player: ExoPlayer, remaining: Boolean, backMs: Long, sensiti
                             val trackW = (widthPx - 2 * padPx).coerceAtLeast(1f)
                             dragFrac = (dragStartFrac + (change.position.x - dragStartX) / trackW * sensitivity).coerceIn(0f, 1f)
                             val t = (dragFrac * dur).toLong()
+                            // 每跨过 10 秒一个很轻的刻度(拖得快时由 Haptics 限频,不会连成嗡嗡声)
+                            val bucket = t / 10_000
+                            if (lastBucket >= 0 && bucket != lastBucket) hapS.perform(Hap.Segment)
+                            lastBucket = bucket
                             val now = android.os.SystemClock.elapsedRealtime()
                             // 已缓冲的区域跟得更紧(每 70ms);没缓冲的每 150ms 跳一次关键帧(网络请求不至于太密)
                             val gap = if (t in bufStart..buf) 70 else 150
@@ -1748,4 +1797,57 @@ internal fun initialTranscode(c: com.localtg.AppContainer, item: Item): Int? {
     val orig = com.localtg.data.originalBps(item)
     if (est <= 0 || orig <= 0 || orig <= est * 7 / 10) return null
     return com.localtg.data.tierAtMost(est * 7 / 10, c.api.caps.maxTranscodeBitrate)
+}
+
+/** 双击快进快退的一次显示:side -1 左 / 1 右,seconds 这一串累计的秒数,at 最后一次点击的位置,seq 每点一次 +1。 */
+private class SeekFx(val side: Int, val seconds: Int, val at: androidx.compose.ui.geometry.Offset, val seq: Int)
+
+/**
+ * VLC 式的双击快进快退反馈:点的那一侧出现一块半圆的浅色区域(弧边朝屏幕中间),从手指处扩散一圈波纹(450ms),
+ * 中间三个箭头依次亮起,下面是累计秒数("+30 秒")。连续点击时波纹重新扩散、秒数累加;最后一次点击 750ms 后淡出。
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.SeekRipple(fx: SeekFx?) {
+    val last = remember { arrayOfNulls<SeekFx>(1) }
+    if (fx != null) last[0] = fx
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (fx != null) 1f else 0f, androidx.compose.animation.core.tween(if (fx != null) 120 else 220), label = "seekFx")
+    val f = last[0] ?: return
+    if (fx == null && alpha <= 0.01f) return
+    val ripple = remember(f.seq) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(f.seq) { ripple.animateTo(1f, androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+    val phase by androidx.compose.animation.core.rememberInfiniteTransition(label = "chev").animateFloat(
+        0f, 3f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "chevPhase",
+    )
+    Box(
+        Modifier.matchParentSize().graphicsLayer { this.alpha = alpha }.drawBehind {
+            val rw = size.width * 0.42f
+            val oval = if (f.side < 0) androidx.compose.ui.geometry.Rect(-rw, -size.height * 0.2f, rw, size.height * 1.2f)
+            else androidx.compose.ui.geometry.Rect(size.width - rw, -size.height * 0.2f, size.width + rw, size.height * 1.2f)
+            val path = androidx.compose.ui.graphics.Path().apply { addOval(oval) }
+            clipPath(path) {
+                drawRect(Color.White.copy(alpha = 0.10f))
+                drawCircle(Color.White.copy(alpha = 0.22f * (1f - ripple.value)), rw * 1.3f * ripple.value, f.at)
+            }
+        },
+    ) {
+        Column(
+            Modifier.align(if (f.side < 0) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.3f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row {
+                for (i in 0 until 3) {
+                    val lit = phase.toInt() == (if (f.side > 0) i else 2 - i)
+                    Icon(
+                        HeroIcons.ChevronRight, null, tint = Color.White.copy(alpha = if (lit) 1f else 0.35f),
+                        modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = if (f.side < 0) 180f else 0f },
+                    )
+                }
+            }
+            Text(
+                (if (f.side > 0) "+" else "−") + f.seconds + " 秒", color = Color.White,
+                style = Vx.BodyMedium.copy(fontFeatureSettings = "tnum", shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), blurRadius = 6f)),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
 }

@@ -11,7 +11,8 @@ export function SelectMark({ id }: { id: string }) {
   const picked = ids.has(id);
   return (
     <span className={`pointer-events-none absolute inset-0 ${picked ? "bg-accent/25 ring-2 ring-inset ring-accent" : "bg-black/10"}`}>
-      <span className={`absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full border-2 text-[11px] leading-none font-bold ${picked ? "border-accent bg-accent text-white" : "border-white bg-black/30 text-transparent"}`}>✓</span>
+      {/* 勾上时圆点弹一下(key 变了才重新挂载,取消勾选不弹) */}
+      <span key={picked ? "on" : "off"} className={`absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full border-2 text-[11px] leading-none font-bold ${picked ? "select-pop border-accent bg-accent text-white" : "border-white bg-black/30 text-transparent"}`}>✓</span>
     </span>
   );
 }

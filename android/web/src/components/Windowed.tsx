@@ -53,6 +53,12 @@ function observe(root: Element, el: Element, cb: (visible: boolean) => void) {
  */
 export function Chunk({ ids, className, style, children }: { ids: string[]; className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // 后来加进来的块(往下 / 往上加载更多):淡入 180ms。整个列表刚换掉 / 换列数时一起挂上的块不动(见 useChunks 的 quietUntil)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || performance.now() < quietUntil || document.documentElement.classList.contains("motion-off")) return;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+  }, []);
   const [hiddenH, setHiddenH] = useState<number | null>(null); // null = 正在显示
   const size = useRef({ h: 0, w: 0 });
   const pinUntil = useRef(0);
@@ -131,10 +137,18 @@ export interface ChunkRange { start: number; end: number; key: string }
  * 把列表切成块:边界在 原点 ± k×size(原点 = 这次加载的第一项,往前加载时它的下标变大,已有块的边界不变)。
  * 列表整体换掉(原点不在了)时以新的第一项为原点。
  */
+/** 这个时间之前挂上的块不做淡入:整个列表刚加载 / 换掉 / 换列数时,所有块一起出现,不该一块块闪。 */
+let quietUntil = 0;
+
 export function useChunks<T extends { id: string }>(items: T[], size: number): ChunkRange[] {
   const origin = useRef<string | null>(null);
+  const lastSize = useRef(size);
   let oi = origin.current ? items.findIndex((x) => x.id === origin.current) : -1;
-  if (oi < 0) { oi = 0; origin.current = items[0]?.id ?? null; }
+  if (oi < 0 || lastSize.current !== size) {
+    if (oi < 0) { oi = 0; origin.current = items[0]?.id ?? null; }
+    lastSize.current = size;
+    quietUntil = performance.now() + 600;
+  }
   const out: ChunkRange[] = [];
   const first = oi % size;
   // 键带上块大小:列数变了块的范围全变,旧的高度不能沿用

@@ -34,6 +34,8 @@ data class DialogView(
     val savedAt: Long = 0,
     /** 写入这条记录的设备(用来提示"已接着 xx 上次的位置") */
     val device: String = "",
+    /** 离开时这个文件夹一共有多少项(首页据此显示"上次之后新增了几项");0 = 不知道 */
+    val seenTotal: Int = 0,
 )
 
 class ViewStateStore(private val ctx: Context, private val ns: () -> String = { "" }) {
@@ -50,6 +52,15 @@ class ViewStateStore(private val ctx: Context, private val ns: () -> String = { 
                 ?.let { key.name.removePrefix(start) to it.itemName }
         }.toMap()
     }.distinctUntilChanged()
+
+    /** 当前服务器的全部浏览记录(首页的"继续浏览"、新增数量用),按保存时间从新到旧。 */
+    suspend fun recentViews(prefix: String = ns()): List<Pair<String, DialogView>> = runCatching {
+        val start = "dv_$prefix"
+        ctx.viewDataStore.data.first().asMap().mapNotNull { (key, value) ->
+            if (!key.name.startsWith(start)) return@mapNotNull null
+            runCatching { AppJson.decodeFromString<DialogView>(value as String) }.getOrNull()?.let { key.name.removePrefix(start) to it }
+        }.sortedByDescending { it.second.savedAt }
+    }.getOrDefault(emptyList())
 
     suspend fun load(dialogId: String, prefix: String = ns()): DialogView? = runCatching {
         ctx.viewDataStore.data.first()[key(dialogId, prefix)]?.let { AppJson.decodeFromString<DialogView>(it) }

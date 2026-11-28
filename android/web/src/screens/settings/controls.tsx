@@ -35,7 +35,7 @@ export function SwitchRow({ row }: { row: Extract<SettingRow, { type: "switch" }
   const [s, update] = useSettings();
   return (
     <div className="px-3 py-2.5">
-      <Switch className="w-full" isSelected={!!s[row.key]} onChange={(v) => { haptic("Click"); update({ [row.key]: v }); }}>
+      <Switch className="w-full" isSelected={!!s[row.key]} onChange={(v) => { haptic(v ? "ToggleOn" : "ToggleOff"); update({ [row.key]: v }); }}>
         <Switch.Content className="w-full justify-between">
           <Label className="text-sm font-medium">{row.title}</Label>
           <Switch.Control className="shrink-0">
@@ -56,7 +56,7 @@ export function ChoiceRow({ row }: { row: Extract<SettingRow, { type: "choice" }
     <ChoiceField
       title={row.title} desc={row.desc} options={row.options.map(([, l]) => l)}
       selected={idx >= 0 ? idx : null} fallback={String(cur ?? "")}
-      onSelect={(i) => { haptic("Tick"); update({ [row.key]: row.options[i][0] }); }}
+      onSelect={(i) => { haptic("Segment"); update({ [row.key]: row.options[i][0] }); }}
     />
   );
 }

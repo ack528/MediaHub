@@ -2,7 +2,7 @@ import { LatencyChip } from "../../components/LinkQuality";
 import { Avatar, Card, Chip } from "@heroui/react";
 import { CircleInfo, Cpu, Database, Display, FileText, Folder, Globe, LayoutCellsLarge, MagicWand, Picture, Play, Server, Sliders, Speedometer, Sun } from "@gravity-ui/icons";
 import { useApp } from "../../lib/app";
-import { gradientFor, type Tone } from "../../lib/tones";
+import { type Tone } from "../../lib/tones";
 import { useNav } from "../../lib/nav";
 import { ListGroup, ListRow } from "../../components/List";
 import { PageHeader } from "../../components/PageHeader";
@@ -47,7 +47,7 @@ export function SettingsHome() {
             <button type="button" data-press="card" className="flex w-full min-w-0 flex-col gap-3 text-left" onClick={() => nav.push({ name: "settings", params: { section: "account" } })}>
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar size="lg" className="shrink-0">
-                  <Avatar.Fallback className={`${gradientFor(cur?.name ?? "本地")} font-semibold text-white`}>{(cur?.name ?? "本").slice(0, 1)}</Avatar.Fallback>
+                  <Avatar.Fallback className="bg-accent-soft font-semibold text-accent">{(cur?.name ?? "本").slice(0, 1)}</Avatar.Fallback>
                 </Avatar>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{cur?.name ?? "本地媒体"}</span>

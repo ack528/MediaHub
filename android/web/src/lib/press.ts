@@ -50,7 +50,8 @@ export function installPressFeedback() {
   const opts = { capture: true, passive: true } as const;
   document.addEventListener("pointerdown", (e) => {
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-    const t = (e.target as Element | null)?.closest?.<HTMLElement>("[data-press]");
+    // data-press:自己的列表行 / 格子;.button:HeroUI 按钮(它自己的按下状态松手就没了,这里补上最短显示时长)
+    const t = (e.target as Element | null)?.closest?.<HTMLElement>("[data-press], .button");
     if (!t || t.matches(":disabled, [aria-disabled='true']")) return;
     cancel();
     el = t; pointer = e.pointerId; sx = e.clientX; sy = e.clientY;

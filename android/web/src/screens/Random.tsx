@@ -113,7 +113,7 @@ export function RandomScreen({ label, roots, asTab }: { label: string | null; ro
         }
       >
         <div className="px-4 pb-2">
-          <Tabs selectedKey={tab} onSelectionChange={(k: Key) => { haptic("Tick"); update({ randomType: Number(k) }); }}>
+          <Tabs selectedKey={tab} onSelectionChange={(k: Key) => { haptic("Segment"); update({ randomType: Number(k) }); }}>
           <Tabs.ListContainer>
             <Tabs.List aria-label="类型">
               {TYPE_TABS.map(([id, l]) => <Tabs.Tab key={id} id={id}>{l}<Tabs.Indicator /></Tabs.Tab>)}

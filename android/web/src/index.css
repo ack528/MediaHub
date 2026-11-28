@@ -17,6 +17,8 @@
   --muted: #71717a;
   --border: #dcdce0;
   --separator: #e4e4e7;
+  /* 列表页(首页文件夹列表)的底:白色。灰底只留给分组的设置页(微信 / iOS 的做法),列表铺在灰底上整页发闷 */
+  --list-bg: #ffffff;
 }
 .dark, [data-theme="dark"] {
   --background: #232326;
@@ -30,6 +32,7 @@
   --muted: #a1a1aa;
   --border: #46464c;
   --separator: #3c3c41;
+  --list-bg: #1c1c1f;
 }
 
 /* 安全区:原生把状态栏 / 导航栏高度推过来(--sat / --sab),浏览器里退回 env() */
@@ -101,6 +104,37 @@ img { -webkit-user-drag: none; }
 [data-press="dim"] { transition: filter 200ms ease-out, opacity 200ms ease-out; }
 [data-press="dim"][data-pressing] { filter: brightness(0.86); transition-duration: 60ms; }
 .dark [data-press="dim"][data-pressing] { filter: brightness(1.2); }
+/* HeroUI 按钮:react-aria 的按下状态松手就没了,快点时只闪一帧;按压管理器补上至少 120ms */
+.button[data-pressing]:not([data-pressed="true"]) { transform: scale(0.97); transition-duration: 90ms; }
+
+/* ---- 首页 ---- */
+.bg-list { background-color: var(--list-bg); }
+/* 0.5px 细线(高分屏上是 1 个物理像素),从文字处开始 */
+.hairline-t { box-shadow: inset 0 0.5px 0 var(--separator); }
+/* 顶栏:大标题在内容里跟着滚走,滚过之后顶栏里的小标题淡入(只改透明度) */
+.home-bar-title { opacity: 0; transition: opacity 180ms ease-out; }
+.home-bar[data-collapsed] .home-bar-title { opacity: 1; }
+.home-tabs { top: calc(var(--sat) + 3.5rem); box-shadow: inset 0 -0.5px 0 var(--separator); }
+.drive-tab-bar { transition: transform 260ms cubic-bezier(0.2, 0, 0, 1), width 260ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms; }
+/* 下拉刷新的转圈 */
+.ptr-spin { animation: ptr-spin 0.8s linear infinite; stroke-dasharray: 30 60; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+/* 骨架屏换成内容 / 新加载的块:淡入,不硬切 */
+.fade-in-150 { animation: fade-in 150ms ease-out both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* 继续浏览的卡片:错开 40ms 上浮淡入 */
+.continue-card { animation: rise-in 320ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* 选择模式:勾上时圆点弹一下 */
+.select-pop { animation: select-pop 260ms cubic-bezier(0.2, 0, 0, 1) both; }
+@keyframes select-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+/* 设置里关掉动画 / 系统"移除动画":按压只变色不缩放,入场直接出现 */
+.motion-off .continue-card, .motion-off .fade-in-150, .motion-off .select-pop { animation: none; }
+.motion-off .drive-tab-bar { transition: none; }
+.motion-off [data-press="tile"][data-pressing] .press-scale, .motion-off [data-press="card"][data-pressing], .motion-off .button[data-pressing] { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .continue-card, .fade-in-150, .select-pop { animation: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   [data-press="tile"][data-pressing] .press-scale, [data-press="card"][data-pressing] { transform: none; }
 }
@@ -146,7 +180,8 @@ img { -webkit-user-drag: none; }
   opacity: 0.8;
 }
 .dark .tabbar-glass {
-  background: rgb(52 52 57 / 0.55);
+  /* 深色列表上内容比较密:不透明度高一些,透出来的文字不再发浑 */
+  background: rgb(44 44 48 / 0.82);
   box-shadow:
     0 10px 30px rgb(0 0 0 / 0.45),
     inset 1.5px 1.5px 0 rgb(255 255 255 / 0.18), inset -1px -1px 0 rgb(255 255 255 / 0.06),
@@ -168,6 +203,10 @@ img { -webkit-user-drag: none; }
 .hdr-lg { height: 4rem; }
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --tabbar-space: 64px; }
+  /* 横屏矮屏:首页不要大标题,顶栏一直显示小标题 */
+  .home-big-title { display: none; }
+  .home-bar-title { opacity: 1; }
+  .home-tabs { top: calc(var(--sat) + 2.75rem); }
   .hdr, .hdr-lg { height: 2.75rem; }
   .hdr-title-lg { font-size: 1.25rem; line-height: 1.5rem; }
   .tabbar-nav { padding-bottom: calc(var(--sab) + 6px) !important; }

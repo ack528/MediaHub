@@ -96,6 +96,8 @@ export interface DialogView {
   columns: number;
   savedAt?: number;
   device?: string;
+  /** 离开时文件夹一共有多少项(首页显示"新增了几项");0 / 没有 = 不知道 */
+  seenTotal?: number;
 }
 
 export interface BrowseCheckpoint { view: DialogView; savedAt: number }

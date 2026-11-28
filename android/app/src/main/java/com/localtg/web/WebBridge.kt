@@ -239,6 +239,10 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
         "view.local" -> c.viewState.load(a.s("dialogId"))?.let { AppJson.encodeToJsonElement(it) } ?: JsonNull
         "view.save" -> { saveView(a.s("dialogId"), AppJson.decodeFromJsonElement(a["view"]!!), a.b("now")); JsonNull }
         "view.recent" -> JsonObject(c.viewState.recentNames(c.session.ns()).first().mapValues { JsonPrimitive(it.value) })
+        // 首页:每个文件夹的浏览记录(位置、视图设置、离开时的总数),按时间从新到旧
+        "view.recentList" -> JsonArray(c.viewState.recentViews(c.session.ns()).map { (id, v) ->
+            buildJsonObject { put("dialogId", id); put("view", AppJson.encodeToJsonElement(v)) }
+        })
         "view.history" -> {
             val id = a.s("dialogId")
             AppJson.encodeToJsonElement(if (c.isLocal) com.localtg.data.BrowseHistoryResult(c.viewState.history(id)) else c.api.browseHistory(id))

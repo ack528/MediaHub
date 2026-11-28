@@ -292,9 +292,30 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
     // 标题栏上左右拖动也能翻页(跟手、松手吸附):图片上方的标题栏、视频页开了"滑动快进"时都能用
     val titleSwipe = Modifier.pagerDragHandle(pager, reverse, enabled = !ui.locked && !ui.menuOpen)
     val rotFx = LocalRotationFx.current
+    // 翻到第一张 / 最后一张还继续往那边拖:轻震一下提示到头了(每次手势一次;放大平移、视频横滑快进时不算)
+    val edgeHap = LocalHaptics.current
+    val edgeState by androidx.compose.runtime.rememberUpdatedState(Triple(reverse, ui.photoZoomed || (cur.isVideo && videoSwipeSeek), ui.locked))
+    val edgeFeed by androidx.compose.runtime.rememberUpdatedState(feed)
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
         awaitPointerEventScope {
-            while (true) ui.touching = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.any { it.pressed }
+            var downX = 0f; var downY = 0f; var buzzed = false; var wasDown = false
+            while (true) {
+                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val pressed = ev.changes.any { it.pressed }
+                ui.touching = pressed
+                val ch = ev.changes.firstOrNull() ?: continue
+                if (pressed && !wasDown) { downX = ch.position.x; downY = ch.position.y; buzzed = false }
+                wasDown = pressed
+                val (rev, skip, locked) = edgeState
+                if (!pressed || buzzed || skip || locked || ev.changes.size > 1) continue
+                val dx = ch.position.x - downX
+                val dy = ch.position.y - downY
+                if (kotlin.math.abs(dx) < 32.dp.toPx() || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.5f) continue
+                val forward = if (rev) dx > 0 else dx < 0 // 手指往左 = 往后翻(反向布局时相反)
+                // 真的到头了才提示:还能往那边加载更多(没到群组的头 / 尾)时不算
+                val f = edgeFeed
+                if (if (forward) !pager.canScrollForward && f.exhausted else !pager.canScrollBackward && f.headExhausted) { buzzed = true; edgeHap.perform(Hap.Reject) }
+            }
         }
     }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalTitleSwipe provides titleSwipe) {
@@ -336,7 +357,7 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
             androidx.compose.runtime.SideEffect { ui.menuOpen = panel.isNotEmpty() }
             AnimatedVisibility(
                 rememberChromeState(ui, ui.chrome && !inPip), Modifier.align(Alignment.TopStart).rotationChromeFade(rotFx),
-                enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically { -it / 2 },
+                enter = VxMotion.barEnter(top = true), exit = VxMotion.barExit(top = true),
             ) {
                 Row(
                     Modifier.fillMaxWidth().then(titleSwipe).background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
@@ -351,7 +372,7 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
             }
             AnimatedVisibility(
                 rememberChromeState(ui, ui.chrome && !inPip), Modifier.align(Alignment.BottomStart).rotationChromeFade(rotFx),
-                enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
+                enter = VxMotion.barEnter(top = false), exit = VxMotion.barExit(top = false),
             ) {
                 Row(
                     Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))

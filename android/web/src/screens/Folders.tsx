@@ -1,25 +1,27 @@
-import { Avatar, Button, Chip, Tabs } from "@heroui/react";
-import { ArrowsRotateRight, Magnifier, Shuffle } from "@gravity-ui/icons";
+import { Button, Sheet, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { BarsDescendingAlignLeft, Magnifier } from "@gravity-ui/icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type Key } from "react";
 import { flushSync } from "react-dom";
 import { api, call, errorText, haptic, peek, query } from "../lib/bridge";
 import { useApp } from "../lib/app";
 import { dialogCover, formatShortTime, mediaCount, rootLabel } from "../lib/media";
-import { useNav, usePageActive } from "../lib/nav";
-import type { Dialog, DialogsResp } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { useBackHandler, useNav, usePageActive } from "../lib/nav";
+import type { Dialog, DialogView, DialogsResp } from "../lib/types";
 import { StateView } from "../components/List";
+import { DriveTabs } from "../components/DriveTabs";
+import { PullIndicator, usePullToRefresh } from "../components/PullRefresh";
+import { DiceIcon, FolderIcon } from "../components/TabBar";
+import { ContinueStrip, type RecentView } from "./ContinueStrip";
 import { Chunk, useChunks } from "../components/Windowed";
 import { RowsSkeleton } from "../components/Skeleton";
 import { TAB_BAR_SPACE } from "./Home";
-import { gradientFor } from "../lib/tones";
 
 const FIRST = "/api/v1/dialogs" + query({ group: "all", sort: "last", limit: 100 });
 
 /** 文件夹在列表上的顺序(聊天页里不再使用,但搜索 / 随机按盘符过滤要用)。 */
 export let dialogCache: Map<string, Dialog> = new Map();
 
-/** 文件夹列表:一个母文件夹 = 一行。顶部标签按盘符过滤(全部 / C: / D: …),置顶「随机浏览」。 */
+/** 文件夹列表:一个母文件夹 = 一行。顶部标签按盘符过滤(全部 / C: / D: …),"全部"页最上面是「继续浏览」。 */
 export function FoldersScreen() {
   const { settings, session } = useApp();
   const nav = useNav();
@@ -57,8 +59,13 @@ export function FoldersScreen() {
 
   useEffect(() => { load(); }, [load, session.activeId]);
   const status = useServerStatus(session.local, active, session.activeId);
-  // 回到这一页(从文件夹里返回)时刷新"最近浏览"
-  useEffect(() => { if (active) call<Record<string, string>>("view.recent").then(setRecent).catch(() => {}); }, [active]);
+  // 回到这一页(从文件夹里返回)时刷新"最近浏览"和"继续浏览"
+  const [views, setViews] = useState<RecentView[]>([]);
+  useEffect(() => {
+    if (!active) return;
+    call<Record<string, string>>("view.recent").then(setRecent).catch(() => {});
+    call<RecentView[]>("view.recentList").then(setViews).catch(() => {});
+  }, [active]);
 
   const labels = useMemo(() => [...new Set(all.map(rootLabel))].filter(Boolean).sort(), [all]);
   useEffect(() => { if (label !== "all" && !labels.includes(label)) setLabel("all"); }, [labels, label]);
@@ -177,63 +184,85 @@ export function FoldersScreen() {
     };
   }, []);
 
-  return (
-    <div ref={pageRef} className="page" style={{ paddingBottom: TAB_BAR_SPACE, touchAction: "pan-y" }}>
-      <PageHeader
-        large
-        title="本地浏览"
-        subtitle={<StatusPill local={session.local} status={status} />}
-        actions={
-          <>
-            <Button isIconOnly variant="ghost" aria-label="刷新" isPending={loading && all.length > 0} onPress={() => { haptic("Click"); load(); }}>
-              <ArrowsRotateRight className="size-5" />
-            </Button>
-            <Button isIconOnly variant="ghost" aria-label="搜索" onPress={() => nav.push({ name: "search" })}>
-              <Magnifier className="size-5" />
-            </Button>
-          </>
-        }
-      >
-        {labels.length > 1 && (
-          <div className="no-scrollbar overflow-x-auto px-4 pb-2">
-            <Tabs selectedKey={label} onSelectionChange={(k: Key) => { haptic("Tick"); setLabel(String(k)); }} className="w-max min-w-full">
-              <Tabs.ListContainer>
-                <Tabs.List aria-label="盘符">
-                  {["all", ...labels].map((l) => (
-                    <Tabs.Tab key={l} id={l} className="px-4 whitespace-nowrap">
-                      {l === "all" ? "全部" : l}
-                      <Tabs.Indicator />
-                    </Tabs.Tab>
-                  ))}
-                </Tabs.List>
-              </Tabs.ListContainer>
-            </Tabs>
-          </div>
-        )}
-      </PageHeader>
+  // ---- 顶栏:大标题跟着内容滚走,滚过之后顶栏里出现小标题和一条细线(iOS / Google 相册的做法)。
+  // 用 IntersectionObserver 直接改 DOM 属性,不触发整页重渲染。
+  const headerRef = useRef<HTMLElement>(null);
+  const bigTitle = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const page = pageRef.current, t = bigTitle.current, h = headerRef.current;
+    if (!page || !t || !h) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) h.removeAttribute("data-collapsed"); else h.setAttribute("data-collapsed", ""); },
+      { root: page, rootMargin: `-${Math.round(h.getBoundingClientRect().height)}px 0px 0px 0px`, threshold: 0 });
+    io.observe(t);
+    return () => io.disconnect();
+  }, []);
 
-      {/* 文件夹直接排在页面上(不包在卡片里),行之间是从文字开始的细分隔线 */}
-      {/* 宽屏(横屏 / 平板)居中,行分两栏 */}
-      <div ref={listRef} className="mx-auto flex min-h-[60vh] w-full max-w-5xl flex-col pt-1">
+  // ---- 下拉刷新(代替以前顶栏的刷新按钮)
+  const pull = usePullToRefresh(pageRef, async () => {
+    await Promise.all([load(), call<RecentView[]>("view.recentList").then(setViews).catch(() => {})]);
+  });
+
+  const skeletonShown = useRef(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  useBackHandler(sortOpen, () => setSortOpen(false));
+  const dialogsById = useMemo(() => new Map(all.map((d) => [d.id, d])), [all]);
+  const viewOf = useMemo(() => new Map(views.map((r) => [r.dialogId, r.view])), [views]);
+  const tabs = useMemo(() => [{ id: "all", label: "全部" }, ...labels.map((l) => ({ id: l, label: l }))], [labels]);
+  const offline = !session.local && status === "offline";
+
+  return (
+    <div ref={pageRef} className="page bg-list" style={{ paddingBottom: TAB_BAR_SPACE, touchAction: "pan-y" }}>
+      <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
+        <div className="hdr flex items-center gap-1 px-2">
+          <p className="home-bar-title min-w-0 flex-1 truncate px-3 text-[17px] font-semibold text-foreground">
+            本地浏览{offline && <span className="ml-1.5 text-xs font-medium text-danger">离线</span>}
+          </p>
+          {label !== "all" && (
+            <Button isIconOnly variant="ghost" aria-label={`随机浏览 ${label}`} onPress={() => nav.push({ name: "random", params: { label, roots } })}>
+              <span className="grid size-5 place-items-center [&>svg]:size-5">{DiceIcon(false)}</span>
+            </Button>
+          )}
+          <Button isIconOnly variant="ghost" aria-label="排序与筛选" onPress={() => setSortOpen(true)}>
+            <BarsDescendingAlignLeft className="size-5" />
+          </Button>
+          <Button isIconOnly variant="ghost" aria-label="搜索" onPress={() => nav.push({ name: "search" })}>
+            <Magnifier className="size-5" />
+          </Button>
+        </div>
+      </header>
+
+      <div ref={bigTitle} className="home-big-title px-4 pt-0.5 pb-2">
+        <h1 className="text-[28px] leading-9 font-semibold tracking-tight text-foreground">本地浏览</h1>
+        {/* 只在异常时出现:正常在线什么都不显示(微信、Telegram 的做法) */}
+        {offline && (
+          <p className="flex items-center gap-1.5 pt-0.5 text-[13px] text-danger">
+            <span className="size-1.5 rounded-full bg-danger" />连接不到服务器,显示的是上次的内容
+          </p>
+        )}
+      </div>
+
+      {labels.length > 1 && (
+        <div className="home-tabs sticky z-10 bg-list">
+          <DriveTabs items={tabs} value={label} onChange={setLabel} />
+        </div>
+      )}
+      <PullIndicator refEl={pull} />
+
+      <div ref={listRef} className="mx-auto flex min-h-[60vh] w-full max-w-5xl flex-col pt-2">
+        {label === "all" && <ContinueStrip items={views} dialogs={dialogsById} onOpen={(d) => nav.push({ name: "chat", params: { id: d.id, title: d.title } })} />}
         {shown.length === 0 ? (
-          loading && !error ? <RowsSkeleton /> : <StateView error={error} empty="没有可显示的文件夹" onRetry={load} />
+          loading && !error ? ((skeletonShown.current = true) && <RowsSkeleton />) : <StateView error={error} empty="没有可显示的文件夹" onRetry={load} />
         ) : (
-          <div>
-            {/* 置顶的特殊"会话":随机浏览(全部页随机所有盘符,盘符页只随机这个盘符) */}
-            <button type="button" onClick={() => nav.push({ name: "random", params: { label: label === "all" ? null : label, roots } })}
-              data-press="row" className="flex w-full items-center gap-3 px-4 text-left">
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-accent text-white shadow-surface"><Shuffle className="size-6" /></span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-3">
-                <span className="truncate font-medium">{label === "all" ? "随机浏览" : `随机浏览 · ${label}`}</span>
-                <span className="truncate text-sm text-muted">{label === "all" ? "随机所有盘符里的图片或视频" : `只随机 ${label} 里的图片或视频`}</span>
-              </span>
-            </button>
-            {chunks.map((c) => {
+          // 骨架屏之后才出现的列表淡入;缓存命中直接显示的不淡入
+          <div className={skeletonShown.current ? "fade-in-150" : ""}>
+            {label === "all" && views.some((r) => r.view.itemId && dialogsById.has(r.dialogId)) && <h2 className="px-4 pt-1 pb-1 text-[13px] font-medium text-muted">全部文件夹</h2>}
+            {chunks.map((c, ci) => {
               const part = shown.slice(c.start, c.end);
               return (
                 <Chunk key={c.key} ids={part.map((d) => d.id)} className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[repeat(2,minmax(0,1fr))] md:gap-x-4">
-                  {part.map((d) => (
-                    <DialogRow key={d.id} d={d} first={false} recent={recent[d.id]} onOpen={() => nav.push({ name: "chat", params: { id: d.id, title: d.title } })} />
+                  {part.map((d, i) => (
+                    <DialogRow key={d.id} d={d} first={ci === 0 && i === 0} view={viewOf.get(d.id)} recent={recent[d.id]}
+                      onOpen={() => nav.push({ name: "chat", params: { id: d.id, title: d.title } })} />
                   ))}
                 </Chunk>
               );
@@ -242,6 +271,7 @@ export function FoldersScreen() {
         )}
         {error && shown.length > 0 && <p className="px-6 pt-3 text-center text-xs text-danger">刷新失败:{error}</p>}
       </div>
+      <SortSheet open={sortOpen} onOpenChange={setSortOpen} />
     </div>
   );
 }
@@ -269,43 +299,85 @@ function useServerStatus(local: boolean, active: boolean, activeId: string): Sta
   return status;
 }
 
-/** 首页标题下的状态胶囊:在线 / 离线 / 检测中;本地媒体模式显示「本地」。 */
-function StatusPill({ local, status }: { local: boolean; status: Status }) {
-  const [label, tone] = local ? ["本地", "bg-default text-default-foreground"]
-    : status === "online" ? ["在线", "bg-success-soft text-success"]
-    : status === "offline" ? ["离线", "bg-danger-soft text-danger"]
-    : ["检测中", "bg-default text-muted"];
-  const dot = local ? "bg-muted" : status === "online" ? "bg-success" : status === "offline" ? "bg-danger" : "bg-muted animate-pulse";
-  return (
-    <span className={`mt-1 inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium ${tone}`}>
-      <span className={`size-1.5 rounded-full ${dot}`} />
-      {label}
-    </span>
-  );
+/** "243 张照片 · 17 个视频":没有浏览记录时的第二行(以前是一屏重复的「暂无浏览记录」)。 */
+function composition(d: Dialog): string {
+  const c = d.counts;
+  const parts = [c?.photo && `${c.photo.toLocaleString()} 张照片`, c?.video && `${c.video.toLocaleString()} 个视频`, c?.gif && `${c.gif.toLocaleString()} 个动图`].filter(Boolean);
+  return parts.length ? parts.join(" · ") : `${mediaCount(d).toLocaleString()} 项`;
 }
 
-/** 一个文件夹 = 一行"会话":封面头像、名称、最近一项的时间,第二行最近浏览的文件(或路径)和数量。 */
-function DialogRow({ d, recent, first, onOpen }: { d: Dialog; recent?: string; first: boolean; onOpen: () => void }) {
+/**
+ * 一个文件夹 = 一行(对齐 Telegram 会话行 / Material 双行列表 72dp):
+ * 52px 封面(最新一张照片,圆角 10px;没有封面时中性灰底 + 文件夹图标,不再用彩色渐变)、名称、右上时间;
+ * 第二行:看过的显示"看到 xxx",没看过的显示照片 / 视频数量;右下:上次离开之后新增了几项才显示强调色角标(像未读数),
+ * 看过但没有新增的显示灰色总数。分隔线 0.5px,从文字处开始,第一行不画。
+ */
+function DialogRow({ d, view, recent, first, onOpen }: { d: Dialog; view?: DialogView; recent?: string; first: boolean; onOpen: () => void }) {
   const { settings } = useApp();
   const cover = settings.avatarCover ? dialogCover(d) : undefined;
-  const sub = settings.dialogSubtitle === "path" ? d.pathDisplay : settings.dialogSubtitle === "none" ? null : recent ?? "暂无浏览记录";
+  const [broken, setBroken] = useState(false);
+  const seen = view?.itemName || recent;
+  const total = mediaCount(d);
+  const fresh = view?.seenTotal && total > view.seenTotal ? total - view.seenTotal : 0;
+  const sub = settings.dialogSubtitle === "path" ? d.pathDisplay
+    : settings.dialogSubtitle === "none" ? null
+    : seen ? `看到 ${seen}` : composition(d);
   return (
-    <button type="button" onClick={onOpen}
-      data-press="row" className="flex w-full min-w-0 items-center gap-3 px-4 text-left">
-      <Avatar className="size-12 shrink-0 rounded-xl">
-        {cover && <Avatar.Image src={cover} alt="" loading="lazy" className="object-cover" />}
-        <Avatar.Fallback className={`rounded-xl font-semibold text-white ${gradientFor(d.title)}`}>{d.title.slice(0, 1)}</Avatar.Fallback>
-      </Avatar>
-      <span className={`flex min-w-0 flex-1 flex-col gap-0.5 py-3 ${first ? "" : "border-t border-separator"}`}>
+    <button type="button" onClick={onOpen} data-press="row" className="flex w-full min-w-0 items-center gap-3 pl-4 text-left">
+      <span className="relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-default text-muted">
+        {cover && !broken
+          ? <img src={cover} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />
+          : FolderIcon(false)}
+      </span>
+      <span className={`flex min-h-[72px] min-w-0 flex-1 flex-col justify-center gap-0.5 pr-4 ${first ? "" : "hairline-t"}`}>
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate font-medium">{d.title}</span>
+          <span className="min-w-0 flex-1 truncate text-base font-medium text-foreground">{d.title}</span>
           <span className="shrink-0 text-xs text-muted tabular-nums">{formatShortTime(d.last?.takenAt)}</span>
         </span>
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-sm text-muted">{sub}</span>
-          <Chip size="sm" variant="soft" color={recent ? "accent" : "default"} className="shrink-0 tabular-nums">{mediaCount(d)}</Chip>
+          {fresh > 0
+            ? <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums" aria-label={`新增 ${fresh} 项`}>{fresh > 999 ? "999+" : fresh}</span>
+            : seen && <span className="shrink-0 text-xs text-muted tabular-nums">{total.toLocaleString()}</span>}
         </span>
       </span>
     </button>
+  );
+}
+
+const SORTS = [["recent", "最近更新"], ["name", "名称"], ["path", "路径"], ["count", "数量"]] as const;
+const MIN_COUNTS = [[0, "不隐藏"], [5, "少于 5 个"], [10, "少于 10 个"], [30, "少于 30 个"]] as const; // 和设置里的选项一致(设置里另有"少于 2 个")
+
+/** 排序与筛选(以前要进设置里改):排序方式、隐藏小文件夹。 */
+function SortSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const { settings, update } = useApp();
+  const single = (k: Set<Key>) => [...k][0];
+  return (
+    <Sheet isOpen={open} onOpenChange={onOpenChange}>
+      <Sheet.Backdrop>
+        <Sheet.Content className="mx-auto max-w-lg">
+          <Sheet.Dialog>
+            <Sheet.Handle />
+            <Sheet.Header><Sheet.Heading>排序与筛选</Sheet.Heading></Sheet.Header>
+            <Sheet.Body className="flex flex-col gap-5 pb-safe">
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted">排序</span>
+                <ToggleButtonGroup fullWidth selectionMode="single" disallowEmptySelection selectedKeys={new Set([settings.dialogSort])}
+                  onSelectionChange={(k) => { haptic("Segment"); update({ dialogSort: String(single(k)) as typeof settings.dialogSort }); }}>
+                  {SORTS.map(([k, l], i) => <ToggleButton key={k} id={k}>{i > 0 && <ToggleButtonGroup.Separator />}{l}</ToggleButton>)}
+                </ToggleButtonGroup>
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted">隐藏小文件夹</span>
+                <ToggleButtonGroup fullWidth selectionMode="single" disallowEmptySelection selectedKeys={new Set([String(MIN_COUNTS.some(([n]) => n === settings.dialogMinCount) ? settings.dialogMinCount : 0)])}
+                  onSelectionChange={(k) => { haptic("Segment"); update({ dialogMinCount: Number(single(k)) }); }}>
+                  {MIN_COUNTS.map(([n, l], i) => <ToggleButton key={n} id={String(n)}>{i > 0 && <ToggleButtonGroup.Separator />}{l}</ToggleButton>)}
+                </ToggleButtonGroup>
+              </div>
+            </Sheet.Body>
+          </Sheet.Dialog>
+        </Sheet.Content>
+      </Sheet.Backdrop>
+    </Sheet>
   );
 }

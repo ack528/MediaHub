@@ -84,6 +84,10 @@ export function installBrowserMock() {
       case "view.local": return null;
       case "view.load": return { view: null, from: "" };
       case "view.recent": return { d0: "IMG_0042.jpg", d2: "VID_0013.mp4" };
+      case "view.recentList": return [
+        { dialogId: "d0", view: { itemId: "d0-42", itemName: "IMG_0042.jpg", sort: "taken", ascGrid: false, grid: false, types: ["photo", "video", "gif"], columns: 3, savedAt: Date.now() - 3_600_000, seenTotal: 250 } },
+        { dialogId: "d2", view: { itemId: "d2-13", itemName: "VID_0013.mp4", sort: "taken", ascGrid: false, grid: false, types: ["photo", "video", "gif"], columns: 3, savedAt: Date.now() - 2 * 86_400_000, seenTotal: 274 } },
+      ];
       case "view.history": return { entries: [], config: { enabled: true, maxEntries: 100, retentionDays: 90, intervalSeconds: 60 } };
       case "session.lastAddress": return "";
       case "viewer.open": console.info("viewer.open", a.index, a.source); return null;

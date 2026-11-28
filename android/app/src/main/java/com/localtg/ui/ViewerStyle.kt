@@ -116,3 +116,20 @@ internal fun vxSliderColors(): SliderColors = SliderDefaults.colors(
     thumbColor = Color.White, activeTrackColor = Vx.Accent, inactiveTrackColor = Vx.Segment,
     activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
 )
+
+/**
+ * 查看器顶栏 / 底栏的出现和隐藏(Material 3 的 emphasized 曲线,数值取自 material3 1.4.0 的 MotionTokens):
+ * 出现 = 淡入 200ms + 滑入 240ms,emphasized-decelerate(0.05, 0.7, 0.1, 1)—— 一开始就快、后面柔和地落定;
+ * 隐藏 = 淡出 + 滑出 150ms,emphasized-accelerate(0.3, 0, 0.8, 0.15)—— 离开比出现快,不拖泥带水。
+ * top = 顶栏(从上面进出),否则底栏。
+ */
+internal object VxMotion {
+    val Decelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    val Accelerate = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+    fun barEnter(top: Boolean) =
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, easing = Decelerate)) +
+            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240, easing = Decelerate)) { if (top) -it / 2 else it / 2 }
+    fun barExit(top: Boolean) =
+        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150, easing = Accelerate)) +
+            androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(150, easing = Accelerate)) { if (top) -it / 3 else it / 3 }
+}

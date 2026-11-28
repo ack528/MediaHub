@@ -22,6 +22,12 @@ enum class Hap {
     Confirm,
     /** 被拒绝 / 到头了(已经是第一个 / 最后一个、失败) */
     Reject,
+    /** 分段 / 单选 / 拖动中的刻度(音量每 10%、进度每 10 秒):最轻,连续出现也不烦(SEGMENT_TICK) */
+    Segment,
+    /** 开关打开 / 关闭:开比关稍重(TOGGLE_ON / TOGGLE_OFF) */
+    ToggleOn, ToggleOff,
+    /** 拖动越过"松手就会生效"的阈值 / 又退回阈值以内(下拉刷新、拖拽关闭;GESTURE_THRESHOLD_ACTIVATE / DEACTIVATE) */
+    Threshold, ThresholdOff,
 }
 
 /**
@@ -38,18 +44,45 @@ class Haptics(context: Context, private val level: () -> Int) {
 
     private var last = 0L
 
+    /** 马达支持的基元(Android 11+;设备不支持的基元会被静音,所以先查一遍)。 */
+    private val primitives: Set<Int> = runCatching {
+        if (Build.VERSION.SDK_INT < 31) emptySet() else {
+            val all = intArrayOf(VibrationEffect.Composition.PRIMITIVE_CLICK, VibrationEffect.Composition.PRIMITIVE_TICK, VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
+            val ok = vibrator?.arePrimitivesSupported(*all) ?: BooleanArray(0)
+            all.filterIndexed { i, _ -> ok.getOrElse(i) { false } }.toSet()
+        }
+    }.getOrDefault(emptySet())
+
     fun perform(kind: Hap) {
         val lv = level()
         if (lv <= 0) return
         val v = vibrator ?: return
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - last < 35) return // 同一瞬间的多个事件(例如点击 + 翻页)只震一次
+        // 同一瞬间的多个事件(例如点击 + 翻页)只震一次;连续的刻度(Segment)间隔再大一点,快速拖动时不会连成"嗡嗡"
+        if (now - last < (if (kind == Hap.Segment) 50 else 35)) return
         last = now
         runCatching { v.vibrate(effect(kind, lv)) }
     }
 
+    /** 新增的几种(开关、刻度、阈值)优先用基元合成:比预定义效果更干脆、更轻,可以调力度。 */
+    private fun composed(kind: Hap, lv: Int): VibrationEffect? {
+        if (Build.VERSION.SDK_INT < 31) return null
+        val k = if (lv >= 2) 1f else 0.7f
+        val (prim, scale) = when (kind) {
+            Hap.Segment -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK to 0.55f
+            Hap.ToggleOn -> VibrationEffect.Composition.PRIMITIVE_CLICK to 0.75f
+            Hap.ToggleOff -> VibrationEffect.Composition.PRIMITIVE_TICK to 0.7f
+            Hap.Threshold -> VibrationEffect.Composition.PRIMITIVE_TICK to 0.85f
+            Hap.ThresholdOff -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK to 0.6f
+            else -> return null
+        }
+        val p = if (prim in primitives) prim else if (VibrationEffect.Composition.PRIMITIVE_TICK in primitives) VibrationEffect.Composition.PRIMITIVE_TICK else return null
+        return VibrationEffect.startComposition().addPrimitive(p, (scale * k).coerceIn(0f, 1f)).compose()
+    }
+
     private fun effect(kind: Hap, lv: Int): VibrationEffect {
         val strong = lv >= 2
+        composed(kind, lv)?.let { return it }
         if (Build.VERSION.SDK_INT >= 29) {
             val id = when (kind) {
                 Hap.Tick -> VibrationEffect.EFFECT_TICK
@@ -57,6 +90,8 @@ class Haptics(context: Context, private val level: () -> Int) {
                 Hap.Long -> if (strong) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
                 Hap.Confirm -> VibrationEffect.EFFECT_DOUBLE_CLICK
                 Hap.Reject -> if (strong) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
+                Hap.ToggleOn -> if (strong) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK
+                Hap.Segment, Hap.ToggleOff, Hap.Threshold, Hap.ThresholdOff -> VibrationEffect.EFFECT_TICK
             }
             return VibrationEffect.createPredefined(id)
         }
@@ -66,6 +101,8 @@ class Haptics(context: Context, private val level: () -> Int) {
             Hap.Long -> (if (strong) 28L else 18L) to (if (strong) 220 else 140)
             Hap.Confirm -> 30L to 160
             Hap.Reject -> (if (strong) 40L else 25L) to (if (strong) 255 else 180)
+            Hap.ToggleOn -> 10L to 100
+            Hap.Segment, Hap.ToggleOff, Hap.Threshold, Hap.ThresholdOff -> 6L to 50
         }
         return VibrationEffect.createOneShot(ms, amp)
     }

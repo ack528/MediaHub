@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { api, BridgeError, call, errorText, haptic, on, peek, query } from "../lib/bridge";
 import { useShortVideoPreload } from "../lib/preload";
 import { useApp } from "../lib/app";
-import { aspectOf, dayKey, dayLabel, formatDuration, formatShortTime, stripExt } from "../lib/media";
+import { aspectOf, dayKey, dayLabel, formatDuration, formatShortTime, mediaCount, stripExt } from "../lib/media";
 import { heroArgs, prewarmThumb, runWhenCalm } from "../lib/hero";
 import { useBackHandler, useNav } from "../lib/nav";
 import type { Dialog, DialogView, HistoryResp, Item } from "../lib/types";
@@ -41,6 +41,8 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
   const { settings: s, session, boot, caps } = useApp();
   const nav = useNav();
   const [dialog, setDialog] = useState<Dialog | null>(() => dialogCache.get(id) ?? null);
+  const dialogRef = useRef(dialog);
+  dialogRef.current = dialog;
   useEffect(() => { if (!dialog) api<Dialog>(`/api/v1/dialogs/${id}`).then(setDialog).catch(() => {}); }, [id, dialog]);
 
   // ---- 视图设置(打开时用设置里的默认值,然后被记住的浏览记录覆盖)
@@ -98,11 +100,19 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
   // 文件被删除(这里选择删除 / 查看器里删除):从列表里去掉
   useEffect(() => on("mediaDeleted", (ids: string[]) => {
     const gone = new Set(ids);
-    setItems((cur) => cur.filter((x) => !gone.has(x.id)));
-    setTotal((t) => Math.max(0, t - ids.length));
+    const remove = () => {
+      setItems((cur) => cur.filter((x) => !gone.has(x.id)));
+      setTotal((t) => Math.max(0, t - ids.length));
+    };
+    // 删掉的格子先缩小淡出(180ms,accelerate 曲线),再从列表里拿掉;不在屏幕上的直接拿掉
+    const els = ids.flatMap((i) => [...document.querySelectorAll<HTMLElement>(`[data-item="${CSS.escape(i)}"]`)]);
+    if (!els.length || document.documentElement.classList.contains("motion-off")) { remove(); return; }
+    const anims = els.map((el) => el.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.9)" }], { duration: 180, easing: "cubic-bezier(0.3, 0, 0.8, 0.15)", fill: "forwards" }));
+    Promise.race([Promise.all(anims.map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 400))]).finally(() => { remove(); requestAnimationFrame(() => anims.forEach((a) => a.cancel())); });
   }), []);
 
   const scroller = useRef<HTMLDivElement>(null);
+  const skeletonShown = useRef(false);
   const openingInteracted = useRef(false);
   /** 正在显示的是"临时内容"(缓存里同一群组的另一页,不含上次的位置):这时不保存位置、不往两头加载,等网络回来定位;用户一碰就算接管。 */
   const provisional = useRef(false);
@@ -295,6 +305,7 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
     return {
       itemId: t?.id ?? null, itemName: it?.name ?? "", offsetPx: t?.offset ?? 0, sort: o.sort, ascChat: o.asc, ascGrid: o.asc,
       grid: o.mode !== 0, feed: o.mode === 2, types: o.types, columns: o.columns, device: boot.model,
+      seenTotal: dialogRef.current ? mediaCount(dialogRef.current) : 0, // 首页据此显示"上次之后新增了几项"
     };
   }, [topItem, boot.model]);
   const saveTimer = useRef(0);
@@ -510,7 +521,7 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
       </div>
 
       {status === "loading" && items.length === 0 ? (
-        opts.mode === 1 ? <GridSkeleton columns={adaptiveColumns(opts.columns, width)} gap={s.gridSpacing} />
+        (skeletonShown.current = true) && opts.mode === 1 ? <GridSkeleton columns={adaptiveColumns(opts.columns, width)} gap={s.gridSpacing} />
           : opts.mode === 2 ? <MasonrySkeleton columns={2} />
           : <TimelineSkeleton widthPct={Math.min(100, Math.max(40, Number(s.bubbleWidth ?? 72)))} />
       ) : status === "error" && items.length === 0 ? (
@@ -518,7 +529,8 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
       ) : items.length === 0 ? (
         <StateView empty="这里没有符合条件的文件" />
       ) : (
-        <div className="pb-safe">
+        // 骨架屏之后才出现的内容淡入 150ms;缓存命中直接显示的不淡入(Telegram:命中缓存不做动画)
+        <div className={`pb-safe ${skeletonShown.current ? "fade-in-150" : ""}`}>
           <div ref={topSentinel} className="h-px" />
           {prev && <div className="grid h-14 place-items-center">{edgeBusy === "prev" && <Spinner size="sm" />}</div>}
           {opts.mode === 1 ? (
@@ -764,7 +776,7 @@ function OptionsSheet({
             <Sheet.Body className="flex flex-col gap-5 pb-safe">
               <Field label="视图">
                 <ToggleButtonGroup fullWidth selectionMode="single" disallowEmptySelection selectedKeys={new Set([String(opts.mode)])}
-                  onSelectionChange={(k) => { haptic("Tick"); change({ mode: Number(single(k)) as Mode }); }}>
+                  onSelectionChange={(k) => { haptic("Segment"); change({ mode: Number(single(k)) as Mode }); }}>
                   {MODES.map((m, i) => (
                     <ToggleButton key={m.id} id={String(m.id)}>
                       {i > 0 && <ToggleButtonGroup.Separator />}
@@ -775,7 +787,7 @@ function OptionsSheet({
               </Field>
               <Field label="排序">
                 <ToggleButtonGroup fullWidth selectionMode="single" disallowEmptySelection selectedKeys={new Set([opts.sort])}
-                  onSelectionChange={(k) => { const sort = String(single(k)); haptic("Tick"); change({ sort, asc: sort === "name" || sort === "type" }); }}>
+                  onSelectionChange={(k) => { const sort = String(single(k)); haptic("Segment"); change({ sort, asc: sort === "name" || sort === "type" }); }}>
                   {SORTS.map(([k, l], i) => (
                     <ToggleButton key={k} id={k}>{i > 0 && <ToggleButtonGroup.Separator />}{l}</ToggleButton>
                   ))}
@@ -801,7 +813,7 @@ function OptionsSheet({
                 <Field label="每行数量">
                   <ToggleButtonGroup fullWidth selectionMode="single" disallowEmptySelection
                     selectedKeys={new Set([String(opts.columns)])}
-                    onSelectionChange={(k) => { haptic("Tick"); change({ columns: Number(single(k)) }); }}>
+                    onSelectionChange={(k) => { haptic("Segment"); change({ columns: Number(single(k)) }); }}>
                     {[2, 3, 4, 5, 6].map((n, i) => (
                       <ToggleButton key={n} id={String(n)}>{i > 0 && <ToggleButtonGroup.Separator />}{n}</ToggleButton>
                     ))}
