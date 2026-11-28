@@ -189,7 +189,7 @@ fun WebAppHost(c: AppContainer, page: JsonElement = JsonNull, onReady: () -> Uni
             if (hero != null) snapshotFlow { hero.hiddenId }.collect { bridge.emit("viewerCurrent", JsonPrimitive(it ?: "")) }
         }
         // 列表退后缩小时四周露出的底色:和网页背景(HeroUI --background)一样
-        LocalBackdrop.current?.below = listOf(androidx.compose.ui.graphics.Color(if (night) 0xFF232326 else 0xFFEDEDEF))
+        LocalBackdrop.current?.below = listOf(androidx.compose.ui.graphics.Color(if (night) 0xFF0F0F11 else 0xFFF2F2F5))
         AndroidView({ web }, Modifier.fillMaxSize().imePadding())
     }
 }

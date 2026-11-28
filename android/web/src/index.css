@@ -2,37 +2,52 @@
 @import "@heroui/styles";
 
 /*
- * 配色:中性色(不带色调)。浅色是灰白的底 + 白色卡片;深色是偏浅的深灰(不是接近纯黑),卡片再亮一档。
- * 背景、卡片、次级表面、分隔线之间拉开层次。
+ * 配色(6.0.0 重做,对照微信 WeUI、腾讯 TDesign、蚂蚁、有赞、iOS 系统色、Material 3,见 docs/27 第 12 节):
+ *  - 三层表面要分得开:页面底 → 卡片 / 列表 → 浮层(菜单、弹窗、底部面板)。
+ *    浅色:灰底分组 + 白卡片,浮层也是白的,但靠分层阴影 + 0.5px 描边浮起来(TDesign shadow-2 的做法);
+ *    深色:近黑的底,**层级越高越亮**(iOS #000 / #1C1C1E / #2C2C2E、有赞 #000 / #1c1c1e / #37363b、TDesign 依次加亮),
+ *    浮层比卡片再亮一档并带一圈很淡的亮边,不靠阴影(深色上阴影看不见)。
+ *    以前深色底是偏灰的 #232326、卡片 #2e2e32、菜单 #303035,三者几乎一样,整页发灰发闷、菜单和内容分不开。
+ *  - 文字不用纯黑 / 纯白:主文字 ≈ 90% 不透明度(微信、TDesign 都是 0.9),次级 ≈ 55~60%。
+ *  - 卡片不再用 HeroUI 默认的大面积柔和阴影(组件库味),只留 0.5px 描边。
  */
 :root, .light, [data-theme="light"] {
-  --background: #ededef;
-  --surface: #ffffff;
-  --surface-secondary: #f4f4f5;
-  --surface-tertiary: #eaeaec;
-  --overlay: #ffffff;
-  --default: #e6e6e9;
-  --field-background: #ffffff;
-  --segment: #ffffff;
-  --muted: #71717a;
-  --border: #dcdce0;
-  --separator: #e4e4e7;
-  /* 列表页(首页文件夹列表)的底:白色。灰底只留给分组的设置页(微信 / iOS 的做法),列表铺在灰底上整页发闷 */
-  --list-bg: #ffffff;
+  --background: #f2f2f5;          /* 分组页面的底(设置、时间线、随机) */
+  --list-bg: #ffffff;             /* 列表页的底(首页文件夹列表) */
+  --surface: #ffffff;             /* 卡片、分组 */
+  --surface-secondary: #f5f5f7;   /* 卡片里再嵌一块(浏览历史列表等) */
+  --surface-tertiary: #e9e9ed;    /* 图片还没加载出来的占位 */
+  --overlay: #ffffff;             /* 菜单、弹窗、底部面板:白色 + 阴影 + 描边 */
+  --default: #ebebef;             /* 次要按钮、标签、开关轨道等填充 */
+  --field-background: #f2f2f5;
+  --segment: #ffffff;             /* 分段控件选中块(在 default 轨道上) */
+  --foreground: #1a1a1d;
+  --muted: #6c6c72;               /* 灰底 / 白底上都 ≥ 4.5:1(以前 #71717a 在灰底上只有 4.1) */
+  --accent: #0a6fe8;              /* 比 HeroUI 默认蓝 #0485F7 深一点:白底上 4.7:1(原来 3.7),按钮白字也更清楚 */
+  --border: #d9d9de;
+  --separator: #dcdce1;           /* 0.5px 细线用,比 1px 线的颜色深一点 */
+  --backdrop: rgba(0, 0, 0, 0.42);
+  --surface-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  --overlay-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 3px 14px 2px rgba(0, 0, 0, 0.05), 0 8px 10px 1px rgba(0, 0, 0, 0.06), 0 5px 5px -3px rgba(0, 0, 0, 0.08);
 }
 .dark, [data-theme="dark"] {
-  --background: #232326;
-  --surface: #2e2e32;
-  --surface-secondary: #37373c;
-  --surface-tertiary: #3d3d42;
-  --overlay: #303035;
-  --default: #3a3a3f;
-  --field-background: #2e2e32;
-  --segment: #4a4a50;
-  --muted: #a1a1aa;
-  --border: #46464c;
-  --separator: #3c3c41;
-  --list-bg: #1c1c1f;
+  --background: #0f0f11;
+  --list-bg: #0f0f11;
+  --surface: #1c1c1f;
+  --surface-secondary: #252529;
+  --surface-tertiary: #2a2a2e;
+  --overlay: #2a2a2e;             /* 比卡片亮一档:菜单、弹窗一眼就和内容分开 */
+  --default: #2e2e33;
+  --field-background: #2e2e33;
+  --segment: #48484e;
+  --foreground: #e8e8eb;
+  --muted: #96969c;
+  --border: #3a3a3f;
+  --separator: #333337;
+  --accent: oklch(0.68 0.17 254);  /* 近黑底上稍微提亮,和 iOS #0A84FF、蚂蚁 #3086FF 一样的做法 */
+  --backdrop: rgba(0, 0, 0, 0.62);
+  --surface-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.04);
+  --overlay-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.09), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 /* 安全区:原生把状态栏 / 导航栏高度推过来(--sat / --sab),浏览器里退回 env() */
@@ -144,7 +159,7 @@ img { -webkit-user-drag: none; }
 
 /* 首页底部导航(照 IT 之家):液态玻璃胶囊 + 镜片(平时浅灰,按下变成透明的玻璃泡) */
 :root { --tabbar-cut: #fff; } /* 实心图标里挖出来的细节色 */
-.dark { --tabbar-cut: #2e2e32; }
+.dark { --tabbar-cut: #2a2a2e; }
 .tabbar-glass {
   background: rgb(255 255 255 / 0.5);
   box-shadow:
@@ -181,7 +196,7 @@ img { -webkit-user-drag: none; }
 }
 .dark .tabbar-glass {
   /* 深色列表上内容比较密:不透明度高一些,透出来的文字不再发浑 */
-  background: rgb(44 44 48 / 0.82);
+  background: rgb(42 42 46 / 0.86);
   box-shadow:
     0 10px 30px rgb(0 0 0 / 0.45),
     inset 1.5px 1.5px 0 rgb(255 255 255 / 0.18), inset -1px -1px 0 rgb(255 255 255 / 0.06),
@@ -193,7 +208,7 @@ img { -webkit-user-drag: none; }
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.08);
 }
-.dark .tabbar-solid { background: rgb(52 52 57 / 0.96); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.08); }
+.dark .tabbar-solid { background: rgb(42 42 46 / 0.97); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.08); }
 .dark .tabbar-lens-fill { background: rgb(255 255 255 / 0.12); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12); }
 .dark .tabbar-lens-rim { background: radial-gradient(120% 90% at 30% 15%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0.06) 100%); }
 

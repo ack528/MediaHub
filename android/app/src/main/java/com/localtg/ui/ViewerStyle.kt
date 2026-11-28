@@ -31,25 +31,26 @@ import androidx.compose.ui.unit.sp
  * 查看器的背景永远是黑的,所以浮在上面的菜单、提示都用深色主题的值,不随系统浅色 / 深色变化。
  *
  *   网页令牌              这里
- *   --accent              Accent    #0485F7(以前原生用的是 Telegram 蓝 #298ACF)
- *   --overlay(深色)      Overlay   #303035
- *   --surface-secondary   Surface2  #37373C
- *   --segment(深色)      Segment   #4A4A50(分段选择的选中块)
- *   --muted(深色)        Muted     #A1A1AA
- *   --separator(深色)    Separator #3C3C41
+ *   --accent(深色)       Accent    #429AFE(6.0.0:深色主题提亮的蓝,黑底上更清楚)
+ *   --overlay(深色)      Overlay   #2A2A2E(比黑色画面亮,菜单和画面分得开)
+ *   轨道                  Surface2  #38383D(浮层里的分段轨道、次要按钮,比浮层再亮一档)
+ *   --segment(深色)      Segment   #56565C(分段选择的选中块)
+ *   --muted(深色)        Muted     #96969C
+ *   --separator(深色)    Separator #3A3A3E
  *   rounded-3xl / 2xl     卡片 24dp / 行 16dp;按钮、胶囊全圆
  *   text-base / sm / xs   16 / 14 / 12sp
  */
 internal object Vx {
-    val Accent = Color(0xFF0485F7)
+    val Accent = Color(0xFF429AFE) // 网页深色主题的 --accent(黑底上提亮)
     val Fg = Color(0xFFFAFAFA)
-    val Muted = Color(0xFFA1A1AA)
+    val Muted = Color(0xFF96969C)
     /** 媒体上方(渐变遮罩上)的次要文字:比 Muted 亮一点,压在画面上也看得清 */
     val OnMediaMuted = Color(0xCCFFFFFF)
-    val Overlay = Color(0xF5303035)
-    val Surface2 = Color(0xFF37373C)
-    val Segment = Color(0xFF4A4A50)
-    val Separator = Color(0xFF3C3C41)
+    /** 菜单浮层:比黑色画面亮,轨道 / 选中块再依次亮一档(层级越高越亮,和网页深色主题一致) */
+    val Overlay = Color(0xF72A2A2E)
+    val Surface2 = Color(0xFF38383D)
+    val Segment = Color(0xFF56565C)
+    val Separator = Color(0xFF3A3A3E)
     val Success = Color(0xFF17C964)
     val Warning = Color(0xFFF7B750)
     val Danger = Color(0xFFFF383C)

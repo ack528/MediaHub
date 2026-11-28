@@ -170,7 +170,7 @@ class MainActivity : TgActivity() {
     override fun Content() = com.localtg.web.WebAppHost(container)
 }
 
-private fun webBackground(night: Boolean) = ColorDrawable(if (night) 0xFF232326.toInt() else 0xFFEDEDEF.toInt())
+private fun webBackground(night: Boolean) = ColorDrawable(if (night) 0xFF0F0F11.toInt() else 0xFFF2F2F5.toInt()) // 和网页的 --background 一致(index.css)
 
 /**
  * 网页界面的二级页面(文件夹 / 搜索 / 随机浏览 / 设置的各个分类):和以前一样每个页面一个 Activity,
