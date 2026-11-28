@@ -557,16 +557,45 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
         val feed = when (src?.sOrNull("kind")) {
             "dialog" -> {
                 val id = src.s("dialogId"); val sort = src.s("sort"); val dir = src.s("dir")
-                ViewerFeed(
+                lateinit var f: ViewerFeed
+                // 每一页都带着第一项的序号(firstRank)和总数:顺手记下来,右下角显示在整个群组里是第几项
+                // (只认已经在查看器里的那一项:续页的条目还没插进去,用之前记下的就够了)
+                fun note(r: com.localtg.data.HistoryResp) {
+                    val known = f.items.mapTo(HashSet()) { it.id }
+                    val i = r.items.indexOfFirst { it.id in known }
+                    if (i >= 0) f.noteRank(r.items[i].id, r.firstRank + i, r.total)
+                }
+                f = ViewerFeed(
                     items, originDialogId = id,
                     slideSource = SlideSource(SlideScope(types, dialog = id), SlideGroupOrder(sort, dir)),
+                    // 往前:先围绕第一项取一页,取它前面的那部分;之后按那一页的 prevCursor 继续往前翻
+                    prevLoader = { cursor, firstId ->
+                        if (cursor == null) {
+                            val r = c.api.history(id, sort, dir, types, null, 61, around = firstId)
+                            note(r)
+                            val i = r.items.indexOfFirst { it.id == firstId }
+                            (if (i >= 0) r.items.take(i) else emptyList()) to (if (i >= 0) r.prevCursor else null)
+                        } else c.api.history(id, sort, dir, types, cursor, 60).let { note(it); it.items to it.prevCursor }
+                    },
                 ) { cursor, lastId ->
                     if (cursor == null) {
                         val r = c.api.history(id, sort, dir, types, null, 61, around = lastId)
+                        note(r)
                         val i = r.items.indexOfFirst { it.id == lastId }
                         (if (i >= 0) r.items.drop(i + 1) else r.items) to r.nextCursor
-                    } else c.api.history(id, sort, dir, types, cursor, 60).let { it.items to it.nextCursor }
+                    } else c.api.history(id, sort, dir, types, cursor, 60).let { note(it); it.items to it.nextCursor }
                 }
+                // 打开动画结束后查一下第一项的序号(只取 2 项,很快):点开就能显示"第 1234 / 5678 项",不用等翻到两头
+                items.firstOrNull()?.let { first ->
+                    scope.launch {
+                        kotlinx.coroutines.delay(450)
+                        runCatching { c.api.history(id, sort, dir, types, null, 2, around = first.id) }.getOrNull()?.let { r ->
+                            val i = r.items.indexOfFirst { it.id == first.id }
+                            if (i >= 0) f.noteRank(first.id, r.firstRank + i, r.total)
+                        }
+                    }
+                }
+                f
             }
             "search" -> {
                 val q = src.s("q"); val dialog = src.sOrNull("dialog"); val start = src.sOrNull("cursor")

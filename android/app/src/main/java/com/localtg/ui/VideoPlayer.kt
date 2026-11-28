@@ -98,6 +98,8 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.withTransform
 
 /** 查看器级别的界面状态,所有页共享(控制条显示、锁定、方向、睡眠定时)。 */
 class ViewerUi {
@@ -131,7 +133,12 @@ class ViewerUi {
     var sleepAt by mutableLongStateOf(0L)
     /** 打开查看器时控制栏的入场已经播过了(之后翻页新出现的页面直接显示) */
     var chromeIntroDone = false
+    /** 应用自己转屏之前调用:当前是视频页时把画面截下来,给转屏过渡当替身(见 ViewerRotation.kt)。 */
+    var beforeRotate: suspend () -> Unit = {}
 }
+
+/** 转屏过渡用的视频画面替身:截图、画面在截图里的位置(增强渲染的表面铺满屏幕,画面居中在里面)、画面宽高比、截图时屏幕是不是横的。 */
+internal class RotSnap(val id: String, val img: androidx.compose.ui.graphics.ImageBitmap, val src: androidx.compose.ui.unit.IntRect, val aspect: Float, val landscape: Boolean, val at: Long)
 
 /** 按设置给字幕上样式:大小、描边 / 阴影 / 黑底、离底部的距离。 */
 private fun styleSubtitles(v: PlayerView, cfg: com.localtg.data.AppSettings) {
@@ -731,6 +738,57 @@ fun VideoPage(
         snapTried = true
         exitReady(item.id)
     }
+    // ---- 转屏过渡(见 ViewerRotation.kt):SurfaceView 不能跟着转,转屏期间用一张提前截好的画面替身做动画,
+    // 真画面在替身下面按新尺寸画好(增强渲染要等渲染线程按新尺寸重画),动画结束后替身淡出。
+    // 什么时候截:手机开始侧过来(离当前方向超过 35°,还没真的转屏)时截一张;应用自己转屏(方向按钮 / 自动横屏)前截一张。
+    val rotFx = LocalRotationFx.current
+    var rotSnap by remember { mutableStateOf<RotSnap?>(null) }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val currentNow by rememberUpdatedState(isCurrent)
+    suspend fun captureRot(): Boolean {
+        val sv = surfaceView ?: return false
+        if (!firstFrame || rotFx?.active == true || sv.width <= 0 || sv.height <= 0 || !sv.holder.surface.isValid) return false
+        val bw = maxOf(sv.width / 2, 1); val bh = maxOf(sv.height / 2, 1)
+        val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+        val ok = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+            runCatching {
+                android.view.PixelCopy.request(sv, bmp, { r -> if (cont.isActive) cont.resumeWith(Result.success(r == android.view.PixelCopy.SUCCESS)) }, android.os.Handler(android.os.Looper.getMainLooper()))
+            }.onFailure { if (cont.isActive) cont.resumeWith(Result.success(false)) }
+        }
+        if (!ok) return false
+        val vs = player?.videoSize
+        val a = if (vs != null && vs.width > 0 && vs.height > 0) vs.width * vs.pixelWidthHeightRatio / vs.height else item.aspect ?: (bw.toFloat() / bh)
+        // 画面在截图里的位置:普通播放的 SurfaceView 就是画面本身(按比例缩放好的),增强渲染的铺满屏幕、画面居中适应
+        val fw: Int; val fh: Int
+        if (a > bw.toFloat() / bh) { fw = bw; fh = (bw / a).roundToInt().coerceIn(1, bh) } else { fh = bh; fw = (bh * a).roundToInt().coerceIn(1, bw) }
+        val fit = resize == "fit"
+        val src = if (fit) androidx.compose.ui.unit.IntRect((bw - fw) / 2, (bh - fh) / 2, (bw - fw) / 2 + fw, (bh - fh) / 2 + fh) else androidx.compose.ui.unit.IntRect(0, 0, bw, bh)
+        rotSnap = RotSnap(item.id, bmp.asImageBitmap(), src, if (fit) a else bw.toFloat() / bh, hostView.width > hostView.height, android.os.SystemClock.elapsedRealtime())
+        return true
+    }
+    androidx.compose.runtime.SideEffect { if (isCurrent) ui.beforeRotate = { if (currentNow) captureRot() } }
+    DisposableEffect(isCurrent, firstFrame, ui.orientation, rotFx) {
+        val autoRotate = runCatching { android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 0) == 1 }.getOrDefault(true)
+        if (!isCurrent || !firstFrame || rotFx == null || ui.orientation != 0 || !autoRotate) return@DisposableEffect onDispose { }
+        var last = 0L
+        val l = object : android.view.OrientationEventListener(ctx, android.hardware.SensorManager.SENSOR_DELAY_UI) {
+            override fun onOrientationChanged(deg: Int) {
+                if (deg == ORIENTATION_UNKNOWN || rotFx.active) return
+                val r = hostView.display?.rotation ?: return
+                val nominal = (360 - r * 90) % 360 // 屏幕方向 r 对应的设备角度(OrientationEventListener 的角度和画面旋转方向相反)
+                var diff = abs(deg - nominal) % 360
+                if (diff > 180) diff = 360 - diff
+                if (diff < 35) return
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - last < 1200) return // 一直斜着拿(躺着看)也只是隔一会儿截一张半分辨率的小图
+                last = now
+                scope.launch { captureRot() }
+            }
+        }
+        if (l.canDetectOrientation()) l.enable()
+        onDispose { l.disable() }
+    }
+
     // 退出中:截到图就盖图,没截到(还没出首帧等)也把 SurfaceView 藏起来,底下垫缩略图
     val hideSurface = exiting && (snap != null || snapTried)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -811,6 +869,31 @@ fun VideoPage(
                 contentDescription = null,
                 contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
             )
+        }
+
+        // 转屏过渡的替身层:盖住 SurfaceView(黑底),截图 / 缩略图从转之前的样子转正、缩放到新位置(只在过渡期间画)
+        if (rotFx != null && isCurrent) {
+            val fallback = remember(item.id) { memoryThumb(ctx, item) }
+            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxSize().drawBehind {
+                val alpha = rotFx.cover
+                if (alpha <= 0f) return@drawBehind
+                drawRect(Color.Black, alpha = alpha)
+                val rs = rotSnap?.takeIf { it.id == item.id && it.landscape == (rotFx.oldW > rotFx.oldH) && android.os.SystemClock.elapsedRealtime() - it.at < 8000 }
+                val img = rs?.img ?: fallback ?: return@drawBehind
+                val src = rs?.src ?: androidx.compose.ui.unit.IntRect(0, 0, img.width, img.height)
+                val a = rs?.aspect ?: (item.aspect ?: (img.width.toFloat() / img.height.coerceAtLeast(1)))
+                val fw: Float; val fh: Float
+                if (a > size.width / size.height) { fw = size.width; fh = size.width / a } else { fh = size.height; fw = size.height * a }
+                val sc = rotFx.scaleNow(a)
+                withTransform({ rotate(rotFx.angleNow(), center); scale(sc, sc, center) }) {
+                    drawImage(
+                        img, srcOffset = src.topLeft, srcSize = src.size,
+                        dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - fw) / 2).roundToInt(), ((size.height - fh) / 2).roundToInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(fw.roundToInt(), fh.roundToInt()), alpha = alpha,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                    )
+                }
+            })
         }
 
         // ---------------- 手势层
@@ -989,11 +1072,12 @@ fun VideoPage(
 
         // ---------------- 顶栏(返回、标题、字幕(有才显示)、更多;其余选项都在「更多」的右上角浮层里)
         AnimatedVisibility(
-            rememberChromeState(ui, showControls), Modifier.align(Alignment.TopStart),
+            rememberChromeState(ui, showControls), Modifier.align(Alignment.TopStart).rotationChromeFade(rotFx),
             enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically { -it / 2 },
         ) {
             Row(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
+                // 标题栏上左右拖动 = 拖着翻页(画面上的横滑是快进快退;锁定时不翻)
+                Modifier.fillMaxWidth().then(if (locked) Modifier else LocalTitleSwipe.current).background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
                     .statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1017,7 +1101,7 @@ fun VideoPage(
 
         // ---------------- 底部(VLC:进度条 + 锁 / 上一个 / 快退 / 播放 / 快进 / 下一个 / 比例)
         AnimatedVisibility(
-            rememberChromeState(ui, showControls), Modifier.align(Alignment.BottomStart),
+            rememberChromeState(ui, showControls), Modifier.align(Alignment.BottomStart).rotationChromeFade(rotFx),
             enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
         ) {
             Column(

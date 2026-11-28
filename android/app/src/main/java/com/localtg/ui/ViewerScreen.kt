@@ -59,6 +59,7 @@ import com.localtg.AppContainer
 import com.localtg.AppLog
 import com.localtg.data.Item
 import com.localtg.ui.tg.LocalSettings
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 
@@ -192,10 +193,30 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
     LaunchedEffect(feed, pager.currentPage, items.size, slides.preparing) {
         if (!slides.preparing && pager.currentPage >= items.size - 5) feed.loadMore()
     }
+    // 往前:翻到离开头还有 4 页以内时,把前面的一页插到最前面(网页只交给查看器点开项附近的一段,以前翻到第 1 张就翻不动了)。
+    // 插入要等手指松开、翻页停下:插入和"当前页往后挪 n 页"在同一个快照里完成,屏幕上的画面一点不动。
+    val nearHead by remember { androidx.compose.runtime.derivedStateOf { pager.currentPage <= 4 } }
+    LaunchedEffect(feed, nearHead, slides.preparing) {
+        if (slides.preparing || !nearHead) return@LaunchedEffect
+        var empty = 0 // 空页(全是重复的)不等于到头了:最多再试两次
+        while (pager.currentPage <= 4 && !feed.headExhausted) {
+            val n = feed.loadBefore { added ->
+                androidx.compose.runtime.snapshotFlow { pager.isScrollInProgress }.first { !it }
+                androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                    val page = pager.currentPage
+                    val frac = pager.currentPageOffsetFraction
+                    feed.items.addAll(0, added)
+                    pager.requestScrollToPage(page + added.size, frac)
+                }
+                AppLog.i("viewer", "往前加载了 ${added.size} 项,共 ${feed.items.size} 项")
+            }
+            if (n < 0 || (n == 0 && ++empty >= 3)) break
+        }
+    }
     val hapV = LocalHaptics.current
-    LaunchedEffect(pager) { // 翻到另一项时轻震一下(第一次是打开时的初始页,不震)
+    LaunchedEffect(pager) { // 翻到另一项时轻震一下(第一次是打开时的初始页,不震;往前插入条目只改了序号,不算翻页)
         var first = true
-        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { if (first) first = false else hapV.perform(Hap.Tick) }
+        androidx.compose.runtime.snapshotFlow { feed.items.getOrNull(pager.settledPage)?.id }.collect { if (first) first = false else hapV.perform(Hap.Tick) }
     }
     // 记住了转码画质:在看当前这一项时,让服务端提前把相邻两个视频的开头转好(切过去几乎秒开)。预热失败 / 服务端不支持都没有影响。
     // 直接播放的邻近视频:提前把开头几 MB 缓存到手机上(设置 → 视频缓存;只在不计流量的网络下),切过去几乎秒开
@@ -223,7 +244,7 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
             c.api.hlsPrepare(n, br, c.hlsSid(n.id), com.localtg.data.DeviceCodecs.resolveCodec(cfg.playerCodec, c.api.caps.codecs))
         }
     }
-    LaunchedEffect(cur.id) { AppLog.i("viewer", "查看 ${cur.name} (${cur.type}, ${pager.currentPage + 1}/${items.size})"); onCurrent(cur) }
+    LaunchedEffect(cur.id) { AppLog.i("viewer", "查看 ${cur.name} (${cur.type}, ${pager.currentPage + 1}/${items.size}${feed.rankOf(pager.currentPage)?.let { " · 群组第 ${it + 1}/${feed.total}" } ?: ""})"); onCurrent(cur) }
     // The queue owns return policy: group shuffle pins its start; other queues follow the current item.
     LaunchedEffect(feed, cur.id) { feed.returnPosition(cur)?.let { c.viewerReturn.value = it } }
 
@@ -246,13 +267,17 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
     // 横屏视频自动转横屏:翻到别的页时恢复
     LaunchedEffect(cur.id) { if (ui.autoRotated) { ui.autoRotated = false; ui.orientation = 0 } }
     // 屏幕方向(0 自动 / 1 横屏 / 2 竖屏)
-    DisposableEffect(ui.orientation) {
-        act?.requestedOrientation = when (ui.orientation) {
+    LaunchedEffect(ui.orientation) {
+        val want = when (ui.orientation) {
             1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             2 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
-        onDispose { }
+        if (act != null && act.requestedOrientation != want) {
+            // 应用自己转屏(方向按钮 / 横向视频自动横屏):先让视频页截好当前画面,转屏过渡拿它做替身(最多等 80ms)
+            kotlinx.coroutines.withTimeoutOrNull(80) { ui.beforeRotate() }
+            act.requestedOrientation = want
+        }
     }
 
     // VLC 方式:视频页水平滑动 = 快进快退,此时翻页靠上一个 / 下一个按钮
@@ -264,11 +289,15 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
     // 翻页方向:向右滑 = 上一个(设置里可改)。列表序号和屏幕上的先后可能相反(聊天流最新在底部),所以按"上一个是不是序号更大的一项"决定
     val prevDelta = if (feed.prevIsHigherIndex) 1 else -1
     val reverse = feed.prevIsHigherIndex == cfg.rightSwipePrev
+    // 标题栏上左右拖动也能翻页(跟手、松手吸附):图片上方的标题栏、视频页开了"滑动快进"时都能用
+    val titleSwipe = Modifier.pagerDragHandle(pager, reverse, enabled = !ui.locked && !ui.menuOpen)
+    val rotFx = LocalRotationFx.current
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) ui.touching = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.any { it.pressed }
         }
     }) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalTitleSwipe provides titleSwipe) {
         HorizontalPager(
             pager, Modifier.fillMaxSize(), beyondViewportPageCount = if (settled) cfg.viewerPreload else 0, key = { items[it].id }, reverseLayout = reverse,
             userScrollEnabled = !ui.locked && !videoSwipeSeek,
@@ -299,17 +328,18 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
                 })
             }
         }
+        }
         // 图片的顶栏 / 底栏:和视频页同一套风格(渐变底、图标按钮、小字号),不再是一整块半透明黑条
         if (!cur.isVideo) {
             var panel by remember { mutableStateOf("") } // 右上角菜单(和视频页同一套):"" 关闭 / main / info
             LaunchedEffect(cur.id, ui.dismissMenus) { panel = "" }
             androidx.compose.runtime.SideEffect { ui.menuOpen = panel.isNotEmpty() }
             AnimatedVisibility(
-                rememberChromeState(ui, ui.chrome && !inPip), Modifier.align(Alignment.TopStart),
+                rememberChromeState(ui, ui.chrome && !inPip), Modifier.align(Alignment.TopStart).rotationChromeFade(rotFx),
                 enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically { -it / 2 },
             ) {
                 Row(
-                    Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
+                    Modifier.fillMaxWidth().then(titleSwipe).background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
                         .statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -320,7 +350,7 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
                 }
             }
             AnimatedVisibility(
-                rememberChromeState(ui, ui.chrome && !inPip), Modifier.align(Alignment.BottomStart),
+                rememberChromeState(ui, ui.chrome && !inPip), Modifier.align(Alignment.BottomStart).rotationChromeFade(rotFx),
                 enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
             ) {
                 Row(
@@ -336,7 +366,7 @@ fun ViewerScreen(c: AppContainer, startIndex: Int, onBack: () -> Unit, onCurrent
                         )
                     }
                     if (slides.active) ViewerIcon(if (slides.playing) HeroIcons.Pause else HeroIcons.Play, if (slides.playing) "暂停幻灯片" else "继续幻灯片") { ui.toggleSlides() }
-                    if (!slides.active) VxGlassPill("${pager.currentPage + 1} / ${items.size}")
+                    if (!slides.active) VxGlassPill(positionLabel(feed, pager.currentPage))
                 }
             }
             val lastPage = remember { arrayOf("main") }
@@ -417,7 +447,10 @@ private fun PhotoPage(item: Item, c: AppContainer, ui: ViewerUi, shared: Boolean
     val zoomedNow = (zs.zoomableState.zoomFraction ?: 0f) > 0.01f
     val zoomReport = LocalViewerZoomReport.current
     androidx.compose.runtime.SideEffect { zoomReport(item.id, zoomedNow); if (shared) ui.photoZoomed = zoomedNow }
-    // 占位的缩略图或原图画出来了:告诉打开动画可以交接了
+    val ctx = LocalContext.current
+    val aspect = remember(item.id) { item.aspect?.takeIf { it > 0f } ?: memoryThumb(ctx, item)?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (4f / 3f) }
+    // 转屏过渡:垫图和大图一起转(见 ViewerRotation.kt)
+    Box(Modifier.fillMaxSize().rotationFx(LocalRotationFx.current) { aspect }) {
     // 最底下先垫上内存里的缩略图(第一帧就有,和打开动画同一张);大图显示出来以后就拿掉
     val based = if (!zs.isImageDisplayed) ViewerBaseThumb(item) else false
     // 垫图、占位的缩略图或原图画出来了:告诉打开动画可以交接了
@@ -434,4 +467,12 @@ private fun PhotoPage(item: Item, c: AppContainer, ui: ViewerUi, shared: Boolean
         modifier = Modifier.fillMaxSize(),
         onClick = { ui.chrome = !ui.chrome },
     )
+    }
+}
+
+/** 右下角的位置:知道整个群组里是第几项时显示"第几 / 共几",否则是已加载的这一段里的位置。 */
+internal fun positionLabel(feed: com.localtg.data.ViewerFeed, page: Int): String {
+    val rank = feed.rankOf(page)
+    val total = feed.total
+    return if (rank != null && total != null && rank in 0 until total) "${rank + 1} / $total" else "${page + 1} / ${feed.items.size}"
 }

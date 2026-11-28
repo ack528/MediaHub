@@ -63,7 +63,8 @@ suspend fun createSlideshow(source: SlideSource, library: SlideLibrary, anchor: 
         val at = first.items.indexOfFirst { it.id == anchor.id }
         check(at >= 0) { "当前条目已被移动或删除，请重新打开后播放" }
         var cursor = first.nextCursor
-        return ViewerFeed((listOf(anchor) + first.items.drop(at + 1)).filter(scope::accepts), originDialogId = source.origin, slideSource = source) { _, _ ->
+        // 倒序:屏幕上的翻页方向也跟着反过来(下一张从"上一个"那一侧滑进来),动画和播放顺序一致
+        return ViewerFeed((listOf(anchor) + first.items.drop(at + 1)).filter(scope::accepts), prevIsHigherIndex = options.order == "reverse", originDialogId = source.origin, slideSource = source) { _, _ ->
             val next = cursor
             if (next == null) emptyList<Item>() to null else {
                 val page = library.history(scope, order, next, null)
@@ -75,7 +76,7 @@ suspend fun createSlideshow(source: SlideSource, library: SlideLibrary, anchor: 
     val sequence = requireNotNull(source.sequence)
     val at = sequence.items.indexOfFirst { it.id == anchor.id }
     check(at >= 0) { "当前条目不在播放队列中，请重新打开后播放" }
-    if (options.order == "reverse") return ViewerFeed(sequence.items.take(at + 1).asReversed().filter(scope::accepts), originDialogId = source.origin, slideSource = source)
+    if (options.order == "reverse") return ViewerFeed(sequence.items.take(at + 1).asReversed().filter(scope::accepts), prevIsHigherIndex = true, originDialogId = source.origin, slideSource = source)
     return sequenceFeed(sequence, source, at)
 }
 

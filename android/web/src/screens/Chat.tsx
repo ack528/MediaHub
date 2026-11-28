@@ -104,7 +104,14 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
 
   const scroller = useRef<HTMLDivElement>(null);
   const openingInteracted = useRef(false);
-  const markOpeningInteraction = () => { openingInteracted.current = true; };
+  /** 正在显示的是"临时内容"(缓存里同一群组的另一页,不含上次的位置):这时不保存位置、不往两头加载,等网络回来定位;用户一碰就算接管。 */
+  const provisional = useRef(false);
+  const markOpeningInteraction = () => {
+    openingInteracted.current = true;
+    if (provisional.current) { provisional.current = false; restored.current = true; }
+  };
+  /** 列表整体换过一次就 +1:换之前发出的往前 / 往后加载,回来时游标已经对不上了,直接丢掉(以前会插进新列表、把位置顶走)。 */
+  const epoch = useRef(0);
   useShortVideoPreload(scroller, items); // 屏幕附近 20 秒以内的短视频预加载,点开直接播
   const header = useRef<HTMLDivElement>(null);
   const headerBottom = () => header.current?.getBoundingClientRect().bottom ?? 0;
@@ -112,45 +119,79 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
   const reload = useCallback(async (anchor: string | null, offset = 0, o: Opts = optsRef.current, groupFallback = false) => {
     const my = ++gen.current;
     restored.current = false;
+    provisional.current = false;
     setStatus("loading"); setError(null);
+    const apply = (r: HistoryResp) => {
+      epoch.current++;
+      setItems(r.items); setPrev(r.prevCursor ?? null); setNext(r.nextCursor ?? null); setTotal(r.total ?? r.items.length);
+    };
     try {
-      let r: HistoryResp;
       // 磁盘缓存里有上次的内容:先显示出来(不用等网络),网络回来后只在内容变了时才更新
       let shown: string | null = null;
       const path = historyPath(id, o, { around: anchor });
+      // 网络请求和读缓存同时开始
+      const net = api<HistoryResp>(path, { cache: true }).catch((e: unknown) => {
+        if (anchor && e instanceof BridgeError && e.http === 404) return api<HistoryResp>(historyPath(id, o, {}), { cache: true });
+        throw e;
+      });
+      net.catch(() => {}); // 下面可能先不等它:别让失败变成未处理的 rejection
       const hit = await peek<HistoryResp>(path, groupFallback).catch(() => null);
-      const hitHasAnchor = anchor != null && hit?.items.some((x) => x.id === anchor);
+      const hitHasAnchor = anchor != null && !!hit?.items.some((x) => x.id === anchor);
       if (my !== gen.current) return;
       if (hit?.items?.length) {
+        const usable = !anchor || hitHasAnchor;
+        if (!usable) {
+          // 缓存里的这一页不含上次的位置:先等网络一小会儿,来得及就直接显示在上次的位置。
+          // 以前是先把这一页从开头显示出来,网络回来再跳到上次的位置,有时还接着往前加载 / 被服务器同步的位置再拉一次,看起来就是"自己飞快地滚"
+          const quick = await Promise.race([net.catch(() => null), new Promise<undefined>((ok) => window.setTimeout(() => ok(undefined), 700))]);
+          if (my !== gen.current) return;
+          if (quick) {
+            pendingScroll.current = quick.items.some((x) => x.id === anchor) ? { id: anchor!, offset } : null;
+            apply(quick);
+            setStatus("ready");
+            if (!pendingScroll.current) { scroller.current?.scrollTo({ top: 0 }); restored.current = true; }
+            return;
+          }
+        }
         shown = JSON.stringify(hit);
         pendingScroll.current = anchor && hitHasAnchor ? { id: anchor, offset } : null;
-        setItems(hit.items); setPrev(hit.prevCursor ?? null); setNext(hit.nextCursor ?? null); setTotal(hit.total ?? hit.items.length);
+        apply(hit);
         setStatus("ready");
-        if (!pendingScroll.current) { scroller.current?.scrollTo({ top: 0 }); restored.current = true; }
+        if (!pendingScroll.current) {
+          scroller.current?.scrollTo({ top: 0 });
+          // 临时内容(不含上次的位置):先不算"已定位",位置不保存、两头不加载
+          if (usable) restored.current = true; else provisional.current = true;
+        }
       }
+      let r: HistoryResp;
       try {
-        r = await api<HistoryResp>(path, { cache: true }).catch((e: unknown) => {
-          if (anchor && e instanceof BridgeError && e.http === 404) return api<HistoryResp>(historyPath(id, o, {}), { cache: true });
-          throw e;
-        });
-        if (shown !== null && JSON.stringify(r) === shown) return; // 没变:已经显示的就是最新的
+        r = await net;
+        if (shown !== null && JSON.stringify(r) === shown) { if (my === gen.current && provisional.current) { provisional.current = false; restored.current = true; } return; } // 没变:已经显示的就是最新的
         if (shown !== null) {
-          // 变了(有新文件 / 被删除):替换内容,位置交给浏览器的滚动锚定;正在转场(点开 / 收回查看器)时等转场结束再换
+          // 变了(有新文件 / 被删除 / 缓存的是别的一页):替换内容;正在转场(点开 / 收回查看器)时等转场结束再换
           const fresh = r;
           runWhenCalm(() => {
-            if (my !== gen.current || (groupFallback && anchor && !hitHasAnchor && openingInteracted.current)) return;
-            pendingScroll.current = anchor && !hitHasAnchor && fresh.items.some((x) => x.id === anchor) ? { id: anchor, offset } : null;
-            setItems(fresh.items); setPrev(fresh.prevCursor ?? null); setNext(fresh.nextCursor ?? null); setTotal(fresh.total ?? fresh.items.length);
+            if (my !== gen.current) return;
+            const interacted = openingInteracted.current;
+            if (groupFallback && anchor && !hitHasAnchor && interacted) return; // 用户已经在临时内容上操作了:不再把他拉走
+            const keep = topItemRef.current();
+            if (anchor && !hitHasAnchor && !interacted && fresh.items.some((x) => x.id === anchor)) pendingScroll.current = { id: anchor, offset };
+            // 只是内容有增减:屏幕上正看着的这一项保持在原处(列表关了浏览器的滚动锚定,不手动保持的话上面多 / 少几项整页就跳了)
+            else if (keep && fresh.items.some((x) => x.id === keep.id)) pendingScroll.current = keep;
+            else pendingScroll.current = null;
+            provisional.current = false;
+            apply(fresh);
+            restored.current = true;
           });
           return;
         }
       } catch (e) {
-        if (shown !== null) return; // 网络失败但已经有缓存内容在显示
+        if (shown !== null) { if (provisional.current) { provisional.current = false; restored.current = true; } return; } // 网络失败但已经有缓存内容在显示
         throw e;
       }
       if (my !== gen.current) return;
       pendingScroll.current = anchor && r.items.some((x) => x.id === anchor) ? { id: anchor, offset } : null;
-      setItems(r.items); setPrev(r.prevCursor ?? null); setNext(r.nextCursor ?? null); setTotal(r.total ?? r.items.length);
+      apply(r);
       setStatus("ready");
       if (!pendingScroll.current) { scroller.current?.scrollTo({ top: 0 }); restored.current = true; }
     } catch (e) {
@@ -192,15 +233,22 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
       const nextAnchor = remote.view.itemId ?? null;
       const nextOffset = remote.view.offsetPx ?? 0;
       if (startAnchor === nextAnchor && startOffset === nextOffset && JSON.stringify(startOpts) === JSON.stringify(nextOpts)) return;
-      optsRef.current = nextOpts; setOpts(nextOpts);
       if (remote.from) toast(`已接着「${remote.from}」上次的浏览位置`);
-      reload(nextAnchor, nextOffset, nextOpts, true);
+      // 那一项已经在列表里(视图设置也一样):直接定位过去,不重新加载
+      if (nextAnchor && JSON.stringify(startOpts) === JSON.stringify(nextOpts) && itemsRef.current.some((x) => x.id === nextAnchor)) {
+        scrollToItem({ id: nextAnchor, offset: nextOffset });
+        return;
+      }
+      optsRef.current = nextOpts; setOpts(nextOpts);
+      // 不用"同一群组的另一页"做临时内容:保持现在显示的,等那一页回来再一次定位过去
+      reload(nextAnchor, nextOffset, nextOpts, false);
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   // ---- 当前位置:屏幕顶端(顶栏下面)的第一项
+  const topItemRef = useRef<() => { id: string; offset: number } | null>(() => null);
   const topItem = useCallback((): { id: string; offset: number } | null => {
     const sc = scroller.current;
     if (!sc) return null;
@@ -214,6 +262,7 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
     }
     return null;
   }, []);
+  topItemRef.current = topItem;
 
   const scrollToItem = useCallback(function go(target: { id: string; offset: number; frac?: number }, smooth = false, retry = true): boolean {
     // 它所在的块可能正是占位(分块渲染):这里多在 layout effect 里调用,不能同步渲染,先发起显示,找不到就下一帧再定位一次
@@ -262,10 +311,11 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
   const loadNext = useCallback(async () => {
     if (!next || edgeBusy) return;
     const my = gen.current;
+    const ep = epoch.current;
     setEdgeBusy("next");
     try {
       const r = await api<HistoryResp>(historyPath(id, optsRef.current, { cursor: next }), { cache: true });
-      if (my !== gen.current) return;
+      if (my !== gen.current || ep !== epoch.current) return;
       setItems((cur) => { const known = new Set(cur.map((x) => x.id)); return [...cur, ...r.items.filter((x) => !known.has(x.id))]; });
       setNext(r.nextCursor ?? null);
     } catch (e) { toast.danger(errorText(e)); }
@@ -275,10 +325,11 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
   const loadPrev = useCallback(async () => {
     if (!prev || edgeBusy) return;
     const my = gen.current;
+    const ep = epoch.current;
     setEdgeBusy("prev");
     try {
       const r = await api<HistoryResp>(historyPath(id, optsRef.current, { cursor: prev }), { cache: true });
-      if (my !== gen.current) return;
+      if (my !== gen.current || ep !== epoch.current) return;
       pendingScroll.current = topItem(); // 往前插入后,屏幕上的内容保持不动
       setItems((cur) => { const known = new Set(cur.map((x) => x.id)); return [...r.items.filter((x) => !known.has(x.id)), ...cur]; });
       setPrev(r.prevCursor ?? null);

@@ -64,6 +64,10 @@ import kotlinx.coroutines.launch
 class HeroState {
     /** 当前屏幕上每个缩略图的位置(列表自己的坐标系,不含背景退后时的缩放)和圆角(px)。只给动画用,不触发重组。 */
     val bounds = HashMap<String, HeroSrc>()
+    /** 每一格的位置是什么时候报来的(uptimeMillis):转屏后要等列表按新排版报一次 */
+    val boundsAt = HashMap<String, Long>()
+
+    fun putBounds(id: String, src: HeroSrc) { bounds[id] = src; boundsAt[id] = android.os.SystemClock.uptimeMillis() }
 
     /** 列表所在的坐标系(背景缩放层里面的那一层):缩略图位置相对它取,背景怎么缩放都不影响记下的位置。 */
     var space: androidx.compose.ui.layout.LayoutCoordinates? = null
@@ -279,10 +283,33 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
     val cfg = LocalSettings.current
     val animate = cfg.motion != Motion.OFF
     val density = LocalDensity.current.density
+    // 转屏过渡(见 ViewerRotation.kt):查看器打开期间关掉系统的转屏动画,由查看器自己把画面从旧方向转过来
+    val rotFx = remember { RotationFx() }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(hostView) {
+        val dm = hostView.context.getSystemService(android.content.Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
+        val l = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayChanged(displayId: Int) { hostView.display?.takeIf { it.displayId == displayId }?.let { rotFx.onDisplayRotation(it.rotation) } }
+        }
+        dm?.registerDisplayListener(l, android.os.Handler(android.os.Looper.getMainLooper()))
+        onDispose { dm?.unregisterDisplayListener(l) }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val full = Rect(0f, 0f, w, h)
+        // 新尺寸第一次测量就在这里(组合阶段)设好过渡的起点:第一帧就是"转之前的样子",不会先闪一帧转好的画面
+        rotFx.onSize(constraints.maxWidth, constraints.maxHeight, hostView.display?.rotation ?: 0, enabled = animate && index >= 0)
+        LaunchedEffect(rotFx.seq) {
+            if (rotFx.seq == 0) return@LaunchedEffect
+            AppLog.i("anim", "转屏过渡 ${rotFx.oldW.toInt()}x${rotFx.oldH.toInt()} → ${rotFx.newW.toInt()}x${rotFx.newH.toInt()} 起始角度=${rotFx.angle}")
+            try {
+                androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(RotationFx.DURATION_MS, easing = androidx.compose.animation.core.LinearEasing)) { v, _ -> rotFx.t = v }
+            } finally { rotFx.t = 1f }
+            androidx.compose.animation.core.animate(rotFx.cover, 0f, animationSpec = tween(RotationFx.COVER_FADE_MS)) { v, _ -> rotFx.cover = v }
+        }
 
         fun finishClose() {
             val last = current
@@ -369,6 +396,14 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
             hero.hiddenId = cur.id
             hero.snapJob?.cancel()
             scope.launch {
+                // 刚转过屏:转屏过渡还没走完就先等它走完;列表还没按新排版报回这一格的位置就再等一下(最多 350ms),
+                // 否则返回动画落到转屏前的位置(竖屏打开、横屏关闭时图片飞到错的地方)
+                if (rotFx.active) kotlinx.coroutines.withTimeoutOrNull(450) { snapshotFlow { rotFx.active }.first { !it } }
+                val rotatedAt = rotFx.lastAt
+                if (rotatedAt > 0 && android.os.SystemClock.uptimeMillis() - rotatedAt < 2000 && (hero.boundsAt[cur.id] ?: 0L) < rotatedAt) {
+                    kotlinx.coroutines.withTimeoutOrNull(350) { while ((hero.boundsAt[cur.id] ?: 0L) < rotatedAt) androidx.compose.runtime.withFrameNanos { } }
+                    AppLog.i("anim", "转屏后返回:等到列表的新位置 ${hero.bounds[cur.id]?.full?.s()}")
+                }
                 if (cur.isVideo && !interrupt) { // 视频:先截图盖住 SurfaceView(最多等 150ms),再开始收回
                     hero.exiting = true
                     kotlinx.coroutines.withTimeoutOrNull(150) { snapshotFlow { hero.exitReady }.first { it } }
@@ -435,6 +470,15 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
         }
 
         if (index >= 0) {
+            if (animate) DisposableEffect(Unit) {
+                val win = (ctx as? android.app.Activity ?: ctx.findActivity())?.window
+                val before = win?.attributes?.rotationAnimation
+                win?.let { wd -> wd.attributes = wd.attributes.also { it.rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT } }
+                onDispose {
+                    if (win != null && before != null) win.attributes = win.attributes.also { it.rotationAnimation = before }
+                    rotFx.t = 1f; rotFx.cover = 0f
+                }
+            }
             // 查看器是黑底:打开期间状态栏 / 导航栏图标用浅色;开始收回就换回主题的颜色(白天主题的顶栏是白色,图标要深色)
             com.localtg.ui.tg.BarIconsEffect(if (hero.phase == HeroState.Phase.Closing) com.localtg.ui.tg.LocalTg.current.barIconsDark else false)
             // 系统的预测性返回(Android 14+、支持的系统才有进度):整个查看器跟着缩小;很多 ROM 只在松手时发返回,这时直接收回
@@ -460,6 +504,7 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
             val cur = current
             val cornerPx = CORNER_DP * density
             CompositionLocalProvider(
+                LocalRotationFx provides rotFx,
                 LocalHero provides null,
                 LocalViewerExiting provides (hero.exiting || hero.drag > 0f),
                 LocalViewerShown provides (hero.phase == HeroState.Phase.Open && !hero.dragging),

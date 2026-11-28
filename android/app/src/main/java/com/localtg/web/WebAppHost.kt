@@ -183,7 +183,7 @@ fun WebAppHost(c: AppContainer, page: JsonElement = JsonNull, onReady: () -> Uni
     ViewerNavHost(c, onClosed = { bridge.viewerClosed(it) }, beforeFinish = { bridge.revealTile() }, onTapWhileClosing = { bridge.tapThrough(it.x, it.y) }, revealNow = { bridge.revealNow() }) { open ->
         bridge.openViewerAt = open
         val hero = LocalHero.current
-        bridge.onHeroBounds = { id, src -> hero?.bounds?.set(id, src) }
+        bridge.onHeroBounds = { id, src -> hero?.putBounds(id, src) }
         // 查看器正在看的那一项:网页把列表里的这一格藏起来、滚到看得见的地方并报告位置(返回动画落到这里)
         LaunchedEffect(hero) {
             if (hero != null) snapshotFlow { hero.hiddenId }.collect { bridge.emit("viewerCurrent", JsonPrimitive(it ?: "")) }

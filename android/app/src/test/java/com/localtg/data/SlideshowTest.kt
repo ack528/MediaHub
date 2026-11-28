@@ -32,6 +32,8 @@ class SlideshowTest {
             val feed = createSlideshow(source, library, item(3), SlideshowOptions(order = mode), 500)
             feed.loadMore()
             assertEquals(expected, feed.items.map { it.id }); assertTrue(feed.exhausted)
+            // 倒序播放:翻页方向也反过来(下一张从"上一个"那一侧滑进来)
+            assertEquals(mode == "reverse", feed.prevIsHigherIndex)
             assertEquals("group", feed.originDialogId)
             assertEquals("group" to expected.last(), feed.returnPosition(feed.items.last()))
             assertTrue(library.historyCalls.all { it.first.mediaTypes == "photo,gif" })
@@ -80,6 +82,7 @@ class SlideshowTest {
         val b = createSlideshow(source, Library(), item(3, "video"), SlideshowOptions(order = "reverse"), 500)
         assertEquals(listOf("3", "4", "5"), a.items.map { it.id })
         assertEquals(listOf("3", "2", "1"), b.items.map { it.id })
+        assertFalse(a.prevIsHigherIndex); assertTrue(b.prevIsHigherIndex)
     }
 
     @Test fun cancellationAndNetworkFailureDoNotSkipContinuation() = runBlocking {

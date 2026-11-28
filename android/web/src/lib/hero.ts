@@ -72,6 +72,7 @@ export function heroArgs(id: string): { hero: HeroInfo | null; thumb: string | n
   calmAt = performance.now() + 500; // 展开动画
   openedId = id;
   anchor = null;
+  openSize = sizeKey();
   const tile = tileOf(id);
   if (!tile) return { hero: null, thumb: null };
   // 记下点开时这一格在屏幕上的位置:没翻到别的项就关闭时,关闭后它必须还在这个位置(见 restoreAnchor)
@@ -102,19 +103,20 @@ function report(id: string, tile: HTMLElement) {
  * 跟住正在看的那一项:露出来不到 60% 就滚到屏幕中间(看不见的列表,用户察觉不到),再把位置报给原生。
  * 列表里还没有这一项(查看器自己往后加载了更多)时,发 "viewerMissing" 让页面围绕它重新加载,这里每 200ms 再找,最多 2 秒。
  */
-function track(id: string, tries = 0) {
+function track(id: string, tries = 0, force = false) {
   if (id !== current) return;
   const tile = tileOf(id);
   if (!tile) {
     if (tries === 0) emitLocal("viewerMissing", id);
-    if (tries < 10) timer = window.setTimeout(() => track(id, tries + 1), 200);
+    if (tries < 10) timer = window.setTimeout(() => track(id, tries + 1, force), 200);
     return;
   }
   const now = infoOf(tile);
   // 刚点开的那一项不滚列表:以前它只露出不到 60%(被顶栏挡住一半)时会马上滚到居中,而返回动画的落点还是点开时量的旧位置,
   // 打开后立刻返回 → 动画落到滚动前的位置(那里已经是别的图片了),看起来像跳到了别处。翻到别的项时才需要滚过去。
   if (id !== openedId) anchor = null; // 翻到了别的项:列表会跟着滚,不再按点开时的位置还原
-  const scrolled = id !== openedId && (!now || shownFrac(now) < 0.6);
+  // force:转屏后列表重新排过版,点开的那一项也可能被挤到屏幕外,这时也要滚过去
+  const scrolled = (force || id !== openedId) && (!now || shownFrac(now) < 0.6);
   if (scrolled) {
     tile.scrollIntoView({ block: "center" });
     report(id, tile); // 滚动是同步的:马上报告新位置,返回动画不会落到旧位置
@@ -128,6 +130,25 @@ on("tapThrough", (p: { x: number; y: number }) => {
   if (!el) return;
   console.info("关闭途中点击,打开手指下的", el.dataset.item);
   (el.matches("button") ? el : el.querySelector<HTMLElement>("button") ?? el).click();
+});
+
+/**
+ * 查看器开着的时候转屏(或分屏改变宽度):列表按新宽度重新排版,这一格换了位置,点开时记下的位置也作废了。
+ * 等排版和列表自己的位置校正做完(约 150ms),把正在看的那一项滚到看得见的地方、重新报告位置 ——
+ * 否则关闭时返回动画落到转屏前的位置(以前竖屏点开、横屏关闭,图片飞到错的地方)。
+ */
+let resizeTimer = 0;
+let openSize = "";
+const sizeKey = () => `${innerWidth}x${innerHeight}`;
+window.addEventListener("resize", () => {
+  if (!current) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    if (!current) return;
+    if (sizeKey() !== openSize) anchor = null;
+    clearTimeout(timer);
+    track(current, 0, true);
+  }, 150);
 });
 
 on("viewerCurrent", (id: string) => {
