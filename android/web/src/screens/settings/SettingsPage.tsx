@@ -8,6 +8,7 @@ import { AccountPage, ServerConfigPage } from "./AccountPages";
 import { AboutPage, LogPage, LogViewPage, NetworkPage, SpeedTestPage, StoragePage } from "./SystemPages";
 import { CodecsInfoPage, EnhancePage, HardwarePage, LsfgPage, SlideshowSection } from "./MediaPages";
 import { call } from "../../lib/bridge";
+import { AppearanceSection } from "./Appearance";
 
 const EXTRA_TITLES: Record<string, string> = {
   "codecs-info": "本机解码器", "log-view": "应用日志", "enhance-hw": "硬件支持检测", lsfg: "LSFG 帧生成",
@@ -21,7 +22,7 @@ export function SettingsPage({ section }: { section: string }) {
   return (
     <div className="page">
       <PageHeader title={title} onBack={nav.pop} />
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pt-2 pb-[calc(var(--sab)+24px)]">
+      <div className="lg-stack mx-auto flex w-full max-w-2xl flex-col gap-5 pt-2 pb-[calc(var(--sab)+24px)]">
         <Body section={section} open={open} />
       </div>
     </div>
@@ -43,6 +44,14 @@ function Body({ section, open }: { section: string; open: (s: string) => void })
     case "enhance-hw": return <HardwarePage />;
     case "lsfg": return <LsfgPage />;
     case "codecs-info": return <CodecsInfoPage />;
+    case "appearance":
+      // 界面风格 / 主题配色 / 明暗的可视化选择在最上面;原来的「颜色主题」那一行并进去了
+      return (
+        <>
+          <AppearanceSection />
+          <SchemaRows rows={rows} hide={["theme"]} />
+        </>
+      );
     case "codec":
       return (
         <>

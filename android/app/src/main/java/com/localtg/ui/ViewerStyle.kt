@@ -41,7 +41,8 @@ import androidx.compose.ui.unit.sp
  *   text-base / sm / xs   16 / 14 / 12sp
  */
 internal object Vx {
-    val Accent = Color(0xFF429AFE) // 网页深色主题的 --accent(黑底上提亮)
+    /** 当前主题配色的深色强调色(网页算好发来,见 [ThemeColors];默认经典蓝 #429AFE) */
+    val Accent: Color get() = ThemeColors.accent
     val Fg = Color(0xFFFAFAFA)
     val Muted = Color(0xFF96969C)
     /** 媒体上方(渐变遮罩上)的次要文字:比 Muted 亮一点,压在画面上也看得清 */

@@ -13,3 +13,27 @@ export const TONE_BADGE: Record<Tone, string> = {
   pink: "bg-pink-500/15 text-pink-600 dark:text-pink-300",
   neutral: "bg-default text-default-foreground",
 };
+
+/** 实色圆角方块(玻璃风格的设置图标,iOS 设置的样子):实色底 + 白色图形。 */
+export const TONE_SOLID: Record<Tone, string> = {
+  accent: "bg-accent text-accent-foreground",
+  success: "bg-[#34c759] text-white",
+  warning: "bg-[#ff9500] text-white",
+  danger: "bg-[#ff3b30] text-white",
+  violet: "bg-[#8e5cf7] text-white",
+  cyan: "bg-[#32ade6] text-white",
+  pink: "bg-[#ff2d55] text-white",
+  neutral: "bg-[#8e8e93] text-white",
+};
+
+/** 只有颜色的图形(经典风格的设置图标,微信「我」页的样子)。 */
+export const TONE_TEXT: Record<Tone, string> = {
+  accent: "text-accent",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  violet: "text-violet-500",
+  cyan: "text-cyan-500",
+  pink: "text-pink-500",
+  neutral: "text-muted",
+};

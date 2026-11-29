@@ -132,6 +132,16 @@ export type Settings = Record<string, unknown> & {
   cacheLimitMb?: number;
   /** 底部导航的玻璃效果:on(折射)/ frosted(只要毛玻璃)/ off(半透明底色) */
   glass?: string;
+  /** 界面风格(lib/theme.ts 的 UI_STYLES):clean / glass / material / classic / gallery */
+  uiStyle?: string;
+  /** 主题配色:blue / green / sky / pink / red / orange / purple / mono / dynamic(壁纸取色)/ custom */
+  palette?: string;
+  /** 自定义配色的色相(0–360) */
+  customHue?: number;
+  /** 深色模式:auto(跟随风格)/ black(纯黑)/ tinted(带主题色) */
+  darkTone?: string;
+  /** 首页布局:auto(跟随风格)/ list / grid */
+  homeLayout?: string;
   heicMode: "server" | "native";
   randomSeed: number;
   randomType: number;
@@ -159,6 +169,8 @@ export interface BootInfo {
   crash: string;
   hasCrash: boolean;
   insets: Insets | null;
+  /** Android 12+ 的系统调色板(壁纸取色);更早的系统没有 */
+  dynamicColors?: { light: string; dark: string; seed: string } | null;
   /** 这个 WebView 显示的二级页面(每个页面一个原生 Activity);null = 首页。 */
   page?: import("./nav").Route | null;
 }

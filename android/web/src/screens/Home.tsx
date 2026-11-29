@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { DiceIcon, FolderIcon, GearIcon, TabBar, type TabBarItem } from "../components/TabBar";
-import { useApp } from "../lib/app";
+import { useApp, useUi } from "../lib/app";
+import { DockBar } from "../components/DockBar";
 import { haptic } from "../lib/bridge";
 import { useBackHandler } from "../lib/nav";
 import { FoldersScreen } from "./Folders";
@@ -31,6 +32,7 @@ const SettingsPage = memo(SettingsHome);
  */
 export function Home() {
   const { settings } = useApp();
+  const ui = useUi();
   const [tab, setTab] = useState<string>("folders");
   const [visited, setVisited] = useState<Set<string>>(() => new Set(["folders"]));
   // 正在退出的旧标签(转场期间还要显示)和转场方向
@@ -89,7 +91,10 @@ export function Home() {
           {visited.has(t.id) && (t.id === "folders" ? <FoldersPage /> : t.id === "random" ? <RandomPage /> : <SettingsPage />)}
         </div>
       ))}
-      <TabBar items={TABS} value={tab} onChange={select} glass={settings.glass} />
+      {/* 底部导航跟着界面风格:简洁 / 玻璃 = 液态玻璃胶囊;Material / 经典 / 相册 = 不透明的三种(docs/28 §5) */}
+      {ui.tabBar === "glass"
+        ? <TabBar items={TABS} value={tab} onChange={select} glass={settings.glass} />
+        : <DockBar items={TABS} value={tab} onChange={select} variant={ui.tabBar} />}
     </div>
   );
 }

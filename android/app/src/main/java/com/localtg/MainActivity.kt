@@ -90,13 +90,15 @@ abstract class TgActivity : ComponentActivity() {
         // 状态栏 / 导航栏透明;图标深浅由 TgTheme 按顶栏颜色设置(白天白色顶栏 = 深色图标,夜间深蓝顶栏 = 浅色图标)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val c = container
+        com.localtg.ui.ThemeColors.load(this)
         applyWindowBackground(c.settings.value.theme)
         applySecure(c.settings.value.screenSecure)
         applyHighRefresh()
         displayListener = com.localtg.render.HighRefresh.register(this) { applyHighRefresh() }
         setContent {
             val st by c.settings.state.collectAsState()
-            LaunchedEffect(st.theme) { applyWindowBackground(st.theme) }
+            // 换了配色(网页发来新的页面底色)也重设窗口底色
+            LaunchedEffect(st.theme, com.localtg.ui.ThemeColors.light, com.localtg.ui.ThemeColors.dark) { applyWindowBackground(st.theme) }
             LaunchedEffect(st.screenSecure) { applySecure(st.screenSecure) }
             LaunchedEffect(st.forceHighRefresh) { applyHighRefresh() }
             val base = androidx.compose.ui.platform.LocalDensity.current
@@ -170,7 +172,8 @@ class MainActivity : TgActivity() {
     override fun Content() = com.localtg.web.WebAppHost(container)
 }
 
-private fun webBackground(night: Boolean) = ColorDrawable(if (night) 0xFF0F0F11.toInt() else 0xFFF2F2F5.toInt()) // 和网页的 --background 一致(index.css)
+/** 和网页当前配色的 --background 一致(界面风格 / 主题配色由网页计算,见 [com.localtg.ui.ThemeColors])。 */
+private fun webBackground(night: Boolean) = ColorDrawable(com.localtg.ui.ThemeColors.background(night))
 
 /**
  * 网页界面的二级页面(文件夹 / 搜索 / 随机浏览 / 设置的各个分类):和以前一样每个页面一个 Activity,

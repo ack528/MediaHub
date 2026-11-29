@@ -60,7 +60,8 @@ function defaultSettings(): Settings {
   }
   return { ...s, theme: "light", fontScale: 1, dialogSort: "recent", dialogMinCount: 0, dialogSubtitle: "last", avatarCover: true, defaultSort: "auto", defaultSortDir: "auto",
     gridSpacing: 2, gridThumbWidth: 480, chatImageWidth: 960, defaultColumns: 3, randomSeed: 3, randomType: 0, heicMode: "server", speedSeconds: 15, speedThreads: 1,
-    updateSource: "", hwReport: "", rememberPosition: true, showDatePills: true, showVideoName: true, showDuration: true, slideshowBarColor: "#CCCCCC", slideshowBarThickness: 4, hapticLevel: 2, logLevel: "info", enhFrc: "off", enhUpscale: "off" } as unknown as Settings;
+    updateSource: "", hwReport: "", rememberPosition: true, showDatePills: true, showVideoName: true, showDuration: true, slideshowBarColor: "#CCCCCC", slideshowBarThickness: 4, hapticLevel: 2, logLevel: "info", enhFrc: "off", enhUpscale: "off",
+    uiStyle: "clean", palette: "blue", customHue: 250, darkTone: "auto", homeLayout: "auto" } as unknown as Settings;
 }
 
 export function installBrowserMock() {
@@ -76,7 +77,8 @@ export function installBrowserMock() {
     switch (method) {
       case "boot":
         return { version: "5.0.0-dev", device: "Browser", model: "Browser", android: "浏览器预览", systemDark: true, session, settings, caps: { codecs: ["h264"], thumbWebp: true },
-          route: "", notice: "", crash: "", hasCrash: false, insets: { top: 24, bottom: 16, left: 0, right: 0 } };
+          route: "", notice: "", crash: "", hasCrash: false, insets: { top: 24, bottom: 16, left: 0, right: 0 },
+          dynamicColors: { light: "#7a5900", dark: "#f0c048", seed: "#a37800" } };
       case "settings.update": settings = { ...settings, ...a.patch }; return settings;
       case "settings.reset": settings = defaultSettings(); emitLocal("settings", settings); return settings;
       case "peek": return null;

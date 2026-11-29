@@ -51,12 +51,13 @@ export function thumbUrl(item: Item, w: number): string {
 }
 
 /** 文件夹头像(最近一项的缩略图)。 */
-export function dialogCover(d: Dialog): string | undefined {
+/** 文件夹封面(最新一张):列表行用 160px 宽;封面网格(相册风格)的大卡片用 width = 480。 */
+export function dialogCover(d: Dialog, width = 160): string | undefined {
   const l = d.last;
   if (!l) return undefined;
   const ext = l.name.includes(".") ? l.name.slice(l.name.lastIndexOf(".") + 1).toLowerCase() : "";
   const item: Item = { id: l.id, dialogId: d.id, name: l.name, ext, type: l.type, w: l.w, h: l.h, v: d.version };
-  return l.type === "video" ? posterUrl(item) : imageUrl(item, 160);
+  return l.type === "video" ? posterUrl(item) : imageUrl(item, width);
 }
 
 export function rootLabel(d: Dialog): string { return d.pathDisplay.split("\\")[0] ?? ""; }

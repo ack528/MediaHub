@@ -76,7 +76,7 @@ function Card({ r, d, order, onOpen }: { r: RecentView; d: Dialog; order: number
   return (
     <button type="button" data-press="card" onClick={() => onOpen(d)}
       className="continue-card w-[48vw] max-w-[220px] shrink-0 snap-start text-left" style={{ animationDelay: `${order * 40}ms` }}>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-surface-tertiary">
+      <div className="continue-cover relative aspect-[4/3] overflow-hidden rounded-xl bg-surface-tertiary">
         {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
           className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
         {p && (

@@ -317,6 +317,8 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
         "app.haptic" -> { c.haptics.perform(runCatching { Hap.valueOf(a.s("kind")) }.getOrDefault(Hap.Tick)); JsonNull }
         "app.back" -> { onBackEnabled(a.b("enabled")); JsonNull }
         "app.bars" -> { onSystemBars(a.b("light")); JsonNull }
+        // 网页算好的配色里原生要用的颜色:浅色 / 深色页面底色、查看器强调色(docs/28 §9.2)
+        "app.theme" -> { com.localtg.ui.ThemeColors.update(app, a.sOrNull("light"), a.sOrNull("dark"), a.sOrNull("accent")); JsonNull }
         "app.ready" -> { onReady(); JsonNull }
         // 发给所有打开着的页面(例如文件夹内搜索选中一条 → 文件夹页定位过去)
         "app.broadcast" -> { val n = a.s("name"); val d = a["data"] ?: JsonNull; live.toList().forEach { it.emit(n, d) }; JsonNull }
@@ -389,6 +391,13 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
             put("hasCrash", crash != null && page is JsonNull)
             put("page", page)
             put("insets", insets)
+            // Android 12+ 的系统调色板(壁纸取色,Material You):主题配色选「壁纸取色」时网页用它
+            if (Build.VERSION.SDK_INT >= 31) put("dynamicColors", buildJsonObject {
+                fun hex(id: Int) = String.format("#%06x", app.getColor(id) and 0xFFFFFF)
+                put("light", hex(android.R.color.system_accent1_600))
+                put("dark", hex(android.R.color.system_accent1_200))
+                put("seed", hex(android.R.color.system_accent1_500))
+            })
         }
     }
 

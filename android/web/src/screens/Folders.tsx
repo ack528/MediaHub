@@ -3,7 +3,7 @@ import { BarsDescendingAlignLeft, Magnifier } from "@gravity-ui/icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type Key } from "react";
 import { flushSync } from "react-dom";
 import { api, call, errorText, haptic, peek, query } from "../lib/bridge";
-import { useApp } from "../lib/app";
+import { useApp, useUi } from "../lib/app";
 import { dialogCover, formatShortTime, mediaCount, rootLabel } from "../lib/media";
 import { useBackHandler, useNav, usePageActive } from "../lib/nav";
 import type { Dialog, DialogView, DialogsResp } from "../lib/types";
@@ -24,6 +24,7 @@ export let dialogCache: Map<string, Dialog> = new Map();
 /** 文件夹列表:一个母文件夹 = 一行。顶部标签按盘符过滤(全部 / C: / D: …),"全部"页最上面是「继续浏览」。 */
 export function FoldersScreen() {
   const { settings, session } = useApp();
+  const ui = useUi();
   const nav = useNav();
   const active = usePageActive();
   const [all, setAll] = useState<Dialog[]>([]);
@@ -195,7 +196,7 @@ export function FoldersScreen() {
       { root: page, rootMargin: `-${Math.round(h.getBoundingClientRect().height)}px 0px 0px 0px`, threshold: 0 });
     io.observe(t);
     return () => io.disconnect();
-  }, []);
+  }, [ui.homeHeader]);
 
   // ---- 下拉刷新(代替以前顶栏的刷新按钮)
   const pull = usePullToRefresh(pageRef, async () => {
@@ -209,37 +210,75 @@ export function FoldersScreen() {
   const viewOf = useMemo(() => new Map(views.map((r) => [r.dialogId, r.view])), [views]);
   const tabs = useMemo(() => [{ id: "all", label: "全部" }, ...labels.map((l) => ({ id: l, label: l }))], [labels]);
   const offline = !session.local && status === "offline";
+  const openSearch = () => nav.push({ name: "search" });
+  const shuffleBtn = label !== "all" && (
+    <Button isIconOnly variant="ghost" aria-label={`随机浏览 ${label}`} onPress={() => nav.push({ name: "random", params: { label, roots } })}>
+      <span className="grid size-5 place-items-center [&>svg]:size-5">{DiceIcon(false)}</span>
+    </Button>
+  );
+  const sortBtn = (
+    <Button isIconOnly variant="ghost" aria-label="排序与筛选" onPress={() => setSortOpen(true)}>
+      <BarsDescendingAlignLeft className="size-5" />
+    </Button>
+  );
+  const offlineTag = offline && <span className="ml-1.5 text-xs font-medium text-danger">离线</span>;
+  const openDialog = (d: Dialog) => nav.push({ name: "chat", params: { id: d.id, title: d.title } });
 
   return (
     <div ref={pageRef} className="page bg-list" style={{ paddingBottom: TAB_BAR_SPACE, touchAction: "pan-y" }}>
-      <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
-        <div className="hdr flex items-center gap-1 px-2">
-          <p className="home-bar-title min-w-0 flex-1 truncate px-3 text-[17px] font-semibold text-foreground">
-            本地浏览{offline && <span className="ml-1.5 text-xs font-medium text-danger">离线</span>}
-          </p>
-          {label !== "all" && (
-            <Button isIconOnly variant="ghost" aria-label={`随机浏览 ${label}`} onPress={() => nav.push({ name: "random", params: { label, roots } })}>
-              <span className="grid size-5 place-items-center [&>svg]:size-5">{DiceIcon(false)}</span>
+      {ui.homeHeader === "search" ? (
+        // Material(Google 相册 / Gmail / Drive):顶部一条全圆角搜索框代替标题,右边随机 / 排序
+        <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
+          <div className="hdr flex items-center px-3">
+            <div className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-default pr-1">
+              <button type="button" data-press="dim" onClick={openSearch} className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-full pl-4 text-left">
+                <Magnifier className="size-5 shrink-0 text-muted" />
+                <span className="min-w-0 flex-1 truncate text-[15px] text-muted">搜索文件夹和文件</span>
+                {offlineTag}
+              </button>
+              {shuffleBtn}{sortBtn}
+            </div>
+          </div>
+        </header>
+      ) : ui.homeHeader === "center" ? (
+        // 经典(微信):灰底顶栏,标题居中;下面一条搜索框
+        <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-background pt-safe">
+          <div className="hdr grid grid-cols-[1fr_auto_1fr] items-center px-2">
+            <span className="flex">{shuffleBtn}</span>
+            <p className="truncate text-[17px] font-semibold text-foreground">本地浏览{offlineTag}</p>
+            <span className="flex justify-self-end">{sortBtn}</span>
+          </div>
+        </header>
+      ) : (
+        <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
+          <div className="hdr flex items-center gap-1 px-2">
+            <p className="home-bar-title min-w-0 flex-1 truncate px-3 text-[17px] font-semibold text-foreground">本地浏览{offlineTag}</p>
+            {shuffleBtn}{sortBtn}
+            <Button isIconOnly variant="ghost" aria-label="搜索" onPress={openSearch}>
+              <Magnifier className="size-5" />
             </Button>
-          )}
-          <Button isIconOnly variant="ghost" aria-label="排序与筛选" onPress={() => setSortOpen(true)}>
-            <BarsDescendingAlignLeft className="size-5" />
-          </Button>
-          <Button isIconOnly variant="ghost" aria-label="搜索" onPress={() => nav.push({ name: "search" })}>
-            <Magnifier className="size-5" />
-          </Button>
-        </div>
-      </header>
+          </div>
+        </header>
+      )}
 
-      <div ref={bigTitle} className="home-big-title px-4 pt-0.5 pb-2">
-        <h1 className="text-[28px] leading-9 font-semibold tracking-tight text-foreground">本地浏览</h1>
-        {/* 只在异常时出现:正常在线什么都不显示(微信、Telegram 的做法) */}
-        {offline && (
-          <p className="flex items-center gap-1.5 pt-0.5 text-[13px] text-danger">
-            <span className="size-1.5 rounded-full bg-danger" />连接不到服务器,显示的是上次的内容
-          </p>
-        )}
-      </div>
+      {ui.homeHeader === "large" && (
+        <div ref={bigTitle} className="home-big-title px-4 pt-0.5 pb-2">
+          <h1 className="home-big-title-text text-[28px] leading-9 font-semibold tracking-tight text-foreground">本地浏览</h1>
+          {/* 只在异常时出现:正常在线什么都不显示(微信、Telegram 的做法) */}
+          {offline && (
+            <p className="flex items-center gap-1.5 pt-0.5 text-[13px] text-danger">
+              <span className="size-1.5 rounded-full bg-danger" />连接不到服务器,显示的是上次的内容
+            </p>
+          )}
+        </div>
+      )}
+      {ui.homeHeader === "center" && (
+        <div className="bg-background px-2 pb-2">
+          <button type="button" data-press="dim" onClick={openSearch} className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-surface text-[15px] text-muted">
+            <Magnifier className="size-4" />搜索
+          </button>
+        </div>
+      )}
 
       {labels.length > 1 && (
         <div className="home-tabs sticky z-10 bg-list">
@@ -249,24 +288,41 @@ export function FoldersScreen() {
       <PullIndicator refEl={pull} />
 
       <div ref={listRef} className="mx-auto flex min-h-[60vh] w-full max-w-5xl flex-col pt-2">
-        {label === "all" && <ContinueStrip items={views} dialogs={dialogsById} onOpen={(d) => nav.push({ name: "chat", params: { id: d.id, title: d.title } })} />}
+        {label === "all" && <ContinueStrip items={views} dialogs={dialogsById} onOpen={openDialog} />}
         {shown.length === 0 ? (
           loading && !error ? ((skeletonShown.current = true) && <RowsSkeleton />) : <StateView error={error} empty="没有可显示的文件夹" onRetry={load} />
         ) : (
           // 骨架屏之后才出现的列表淡入;缓存命中直接显示的不淡入
           <div className={skeletonShown.current ? "fade-in-150" : ""}>
-            {label === "all" && views.some((r) => r.view.itemId && dialogsById.has(r.dialogId)) && <h2 className="px-4 pt-1 pb-1 text-[13px] font-medium text-muted">全部文件夹</h2>}
-            {chunks.map((c, ci) => {
-              const part = shown.slice(c.start, c.end);
-              return (
-                <Chunk key={c.key} ids={part.map((d) => d.id)} className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[repeat(2,minmax(0,1fr))] md:gap-x-4">
-                  {part.map((d, i) => (
-                    <DialogRow key={d.id} d={d} first={ci === 0 && i === 0} view={viewOf.get(d.id)} recent={recent[d.id]}
-                      onOpen={() => nav.push({ name: "chat", params: { id: d.id, title: d.title } })} />
-                  ))}
-                </Chunk>
-              );
-            })}
+            {label === "all" && views.some((r) => r.view.itemId && dialogsById.has(r.dialogId)) && <h2 className="folder-heading px-4 pt-1 pb-1 text-[13px] font-medium text-muted">全部文件夹</h2>}
+            {ui.grid ? (
+              // 封面网格(相册风格 / 首页布局选了封面网格):一刻相册的相册宫格、Google 相册的收藏
+              <div className="flex flex-col gap-[18px] px-4 pt-1 pb-2">
+                {chunks.map((c) => {
+                  const part = shown.slice(c.start, c.end);
+                  return (
+                    <Chunk key={c.key} ids={part.map((d) => d.id)} className="grid grid-cols-2 gap-x-3 gap-y-[18px] sm:grid-cols-3 lg:grid-cols-4">
+                      {part.map((d) => <FolderCard key={d.id} d={d} view={viewOf.get(d.id)} recent={recent[d.id]} onOpen={() => openDialog(d)} />)}
+                    </Chunk>
+                  );
+                })}
+              </div>
+            ) : (
+              // 列表:简洁 / 经典是通栏行;玻璃放进一张插入式分组卡片;Material 每行一个圆角块(index.css 的 .folder-list)
+              <div className="folder-list">
+                {chunks.map((c, ci) => {
+                  const part = shown.slice(c.start, c.end);
+                  return (
+                    <Chunk key={c.key} ids={part.map((d) => d.id)} className="folder-chunk grid grid-cols-[minmax(0,1fr)] md:grid-cols-[repeat(2,minmax(0,1fr))] md:gap-x-4">
+                      {part.map((d, i) => (
+                        <DialogRow key={d.id} d={d} first={ci === 0 && i === 0} last={ci === chunks.length - 1 && i === part.length - 1}
+                          view={viewOf.get(d.id)} recent={recent[d.id]} onOpen={() => openDialog(d)} />
+                      ))}
+                    </Chunk>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
         {error && shown.length > 0 && <p className="px-6 pt-3 text-center text-xs text-danger">刷新失败:{error}</p>}
@@ -312,7 +368,7 @@ function composition(d: Dialog): string {
  * 第二行:看过的显示"看到 xxx",没看过的显示照片 / 视频数量;右下:上次离开之后新增了几项才显示强调色角标(像未读数),
  * 看过但没有新增的显示灰色总数。分隔线 0.5px,从文字处开始,第一行不画。
  */
-function DialogRow({ d, view, recent, first, onOpen }: { d: Dialog; view?: DialogView; recent?: string; first: boolean; onOpen: () => void }) {
+function DialogRow({ d, view, recent, first, last, onOpen }: { d: Dialog; view?: DialogView; recent?: string; first: boolean; last: boolean; onOpen: () => void }) {
   const { settings } = useApp();
   const cover = settings.avatarCover ? dialogCover(d) : undefined;
   const [broken, setBroken] = useState(false);
@@ -323,13 +379,13 @@ function DialogRow({ d, view, recent, first, onOpen }: { d: Dialog; view?: Dialo
     : settings.dialogSubtitle === "none" ? null
     : seen ? `看到 ${seen}` : composition(d);
   return (
-    <button type="button" onClick={onOpen} data-press="row" className="flex w-full min-w-0 items-center gap-3 pl-4 text-left">
-      <span className="relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-default text-muted">
+    <button type="button" onClick={onOpen} data-press="row" data-first={first || undefined} data-last={last || undefined} className="folder-row flex w-full min-w-0 items-center gap-3 pl-4 text-left">
+      <span className="folder-cover relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-default text-muted">
         {cover && !broken
           ? <img src={cover} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />
           : FolderIcon(false)}
       </span>
-      <span className={`flex min-h-[72px] min-w-0 flex-1 flex-col justify-center gap-0.5 pr-4 ${first ? "" : "hairline-t"}`}>
+      <span className={`folder-body flex min-h-[72px] min-w-0 flex-1 flex-col justify-center gap-0.5 pr-4 ${first ? "" : "hairline-t"}`}>
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-base font-medium text-foreground">{d.title}</span>
           <span className="shrink-0 text-xs text-muted tabular-nums">{formatShortTime(d.last?.takenAt)}</span>
@@ -341,6 +397,37 @@ function DialogRow({ d, view, recent, first, onOpen }: { d: Dialog; view?: Dialo
             : seen && <span className="shrink-0 text-xs text-muted tabular-nums">{total.toLocaleString()}</span>}
         </span>
       </span>
+    </button>
+  );
+}
+
+/**
+ * 封面网格里的一个文件夹(相册风格):方形大封面(圆角 16px,最新一张,480px 宽的缩略图)、下面名称 + 第二行;
+ * 上次离开之后有新增时封面右上角强调色角标。参考一刻相册的设备相册宫格、Google 相册的收藏、Infuse / Plex 的海报墙。
+ */
+function FolderCard({ d, view, recent, onOpen }: { d: Dialog; view?: DialogView; recent?: string; onOpen: () => void }) {
+  const { settings } = useApp();
+  const cover = settings.avatarCover ? dialogCover(d, 480) : undefined;
+  const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const seen = view?.itemName || recent;
+  const total = mediaCount(d);
+  const fresh = view?.seenTotal && total > view.seenTotal ? total - view.seenTotal : 0;
+  return (
+    <button type="button" onClick={onOpen} data-press="card" className="folder-card min-w-0 text-left">
+      <span className="folder-card-cover relative block aspect-square overflow-hidden rounded-2xl bg-surface-tertiary">
+        {cover && !broken
+          ? <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
+              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />
+          : <span className="absolute inset-0 grid place-items-center text-muted"><span className="block size-10">{FolderIcon(false)}</span></span>}
+        {fresh > 0 && (
+          <span className="absolute top-2 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums shadow-sm" aria-label={`新增 ${fresh} 项`}>
+            {fresh > 999 ? "999+" : fresh}
+          </span>
+        )}
+      </span>
+      <span className="block truncate pt-2 text-[15px] font-medium text-foreground">{d.title}</span>
+      <span className="block truncate pt-0.5 text-[13px] text-muted tabular-nums">{seen ? `看到 ${seen}` : composition(d)}</span>
     </button>
   );
 }

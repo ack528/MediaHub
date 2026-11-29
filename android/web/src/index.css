@@ -196,7 +196,7 @@ img { -webkit-user-drag: none; }
 }
 .dark .tabbar-glass {
   /* 深色列表上内容比较密:不透明度高一些,透出来的文字不再发浑 */
-  background: rgb(42 42 46 / 0.86);
+  background: color-mix(in srgb, var(--overlay) 86%, transparent); /* 跟着配色(纯黑 / 带主题色的深色)走 */
   box-shadow:
     0 10px 30px rgb(0 0 0 / 0.45),
     inset 1.5px 1.5px 0 rgb(255 255 255 / 0.18), inset -1px -1px 0 rgb(255 255 255 / 0.06),
@@ -208,7 +208,7 @@ img { -webkit-user-drag: none; }
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.08);
 }
-.dark .tabbar-solid { background: rgb(42 42 46 / 0.97); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.08); }
+.dark .tabbar-solid { background: color-mix(in srgb, var(--overlay) 97%, transparent); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.08); }
 .dark .tabbar-lens-fill { background: rgb(255 255 255 / 0.12); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12); }
 .dark .tabbar-lens-rim { background: radial-gradient(120% 90% at 30% 15%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0.06) 100%); }
 
@@ -227,3 +227,119 @@ img { -webkit-user-drag: none; }
   .tabbar-nav { padding-bottom: calc(var(--sab) + 6px) !important; }
   .tabbar-nav > div { transform: scale(0.85); transform-origin: bottom center; }
 }
+
+/* =====================================================================================
+ * 界面风格(docs/28 §5)。<html data-ui="clean|glass|material|classic|gallery"> 由 lib/theme.ts 设置;
+ * 颜色变量(--background、--accent……)也由它写在 <html> 的内联样式上。
+ * 这些规则不在 @layer 里,优先于 Tailwind 的工具类;行的底色用 :where() 压低优先级,让按下变灰的规则还能生效。
+ * ===================================================================================== */
+
+/* ---- 圆角:HeroUI 和 Tailwind 的 rounded-xl / 2xl / 3xl 都是 --radius 的倍数,改一个变量整体变 ---- */
+[data-ui="glass"] { --radius: 0.5625rem; }    /* iOS 26:更大的圆角(3xl = 27px) */
+[data-ui="material"] { --radius: 0.5625rem; } /* M3 Expressive 的大圆角 */
+[data-ui="classic"] { --radius: 0.3125rem; }  /* 微信:克制的小圆角(按钮 / 卡片 5~15px) */
+
+/* ---- 底部导航占的高度(TAB_BAR_SPACE = 系统导航栏 + 这个) ---- */
+[data-ui="material"] { --tabbar-space: 64px; }
+[data-ui="classic"] { --tabbar-space: 56px; }
+[data-ui="gallery"] { --tabbar-space: 92px; }
+
+/* ---- 三种不透明的底部导航(components/DockBar.tsx) ---- */
+.dockbar-m3 { --dock-bg: var(--surface-tertiary); background: var(--dock-bg); --tabbar-cut: color-mix(in oklab, var(--accent) 15%, var(--dock-bg)); }
+.dockbar-m3 .dockbar-row { height: 64px; }
+.dockbar-docked { --dock-bg: var(--surface-secondary); background: var(--dock-bg); box-shadow: inset 0 0.5px 0 var(--separator); --tabbar-cut: var(--dock-bg); }
+.dockbar-docked .dockbar-row { height: 56px; }
+.dockbar-pill .dockbar-row { height: 64px; background: var(--overlay); box-shadow: var(--overlay-shadow); --tabbar-cut: color-mix(in oklab, var(--accent) 15%, var(--overlay)); }
+/* M3 的选中指示器:从中间横向展开,带一点回弹(Expressive 的弹簧);相册的胶囊整块滑过去 */
+.dockbar-ind { transform: scaleX(0.3); opacity: 0; transition: transform 380ms cubic-bezier(0.3, 1.35, 0.5, 1), opacity 140ms ease-out; }
+.dockbar-ind.is-on { transform: none; opacity: 1; }
+.dockbar-slide { transition: transform 320ms cubic-bezier(0.2, 0, 0, 1); }
+.motion-off .dockbar-ind, .motion-off .dockbar-slide { transition: none; }
+
+/* ---- 分组列表(components/List.tsx 的 .lg / .lg-card;卡片的每个直接子元素就是一行) ---- */
+/* 玻璃:iOS 插入式分组 */
+[data-ui="glass"] .lg-card { border-radius: 26px; padding: 0; overflow: hidden; }
+[data-ui="glass"] .lg-card > * { position: relative; border-radius: 0; padding: 12px 16px; }
+[data-ui="glass"] .lg-card > [data-icon] { --sep-inset: 58px; }
+/* 经典:微信的通栏分组,组之间 8px 灰色间隔 */
+[data-ui="classic"] .lg { padding-left: 0; padding-right: 0; }
+[data-ui="classic"] .lg-card { border-radius: 0; padding: 0; box-shadow: none; }
+[data-ui="classic"] .lg-card > * { position: relative; border-radius: 0; padding: 14px 16px; }
+[data-ui="classic"] .lg-card > [data-icon] { --sep-inset: 52px; }
+[data-ui="classic"] .lg-stack { gap: 8px; }
+/* 这两种的行间分隔线从文字处开始(有图标的行多缩进一段) */
+:is([data-ui="glass"], [data-ui="classic"]) .lg-card > * + *::before {
+  content: ""; position: absolute; top: 0; right: 0; left: var(--sep-inset, 16px); height: 0.5px; background: var(--separator); pointer-events: none;
+}
+:is([data-ui="glass"], [data-ui="classic"], [data-ui="material"]) .lg-divider { display: none; }
+/* Material:Android 16 的分段列表 —— 每行一个圆角块,组两端 24px、中间 6px,间隙 2px;组标题强调色 */
+[data-ui="material"] .lg-card { background: transparent; padding: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; gap: 2px; }
+[data-ui="material"] :where(.lg-card > *) { background: var(--surface); }
+[data-ui="material"] .lg-card > * { border-radius: 6px; padding: 14px 16px; }
+[data-ui="material"] .lg-card > :first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+[data-ui="material"] .lg-card > :last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+[data-ui="material"] .lg-title { color: var(--accent); font-size: 14px; font-weight: 600; }
+
+/* ---- 顶栏 ---- */
+/* 玻璃:顶栏下沿 14px 渐隐(iOS 26 的滚动边缘效果,不用 backdrop-filter);图标按钮是玻璃圆钮 */
+[data-ui="glass"] :is(.page-header, .home-bar)::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
+  background: linear-gradient(var(--hdr-fade, var(--background)), transparent);
+}
+[data-ui="glass"] .home-bar { --hdr-fade: var(--list-bg); }
+[data-ui="glass"] :is(.page-header, .home-bar) .button--icon-only {
+  margin: 0 2px; background: color-mix(in oklab, var(--surface) 80%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--separator), 0 2px 10px rgb(0 0 0 / 0.06);
+}
+.dark[data-ui="glass"] :is(.page-header, .home-bar) .button--icon-only {
+  background: color-mix(in oklab, var(--overlay) 85%, transparent);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 10px rgb(0 0 0 / 0.3);
+}
+[data-ui="glass"] .home-big-title-text { font-size: 34px; line-height: 41px; font-weight: 700; }
+
+/* ---- 首页文件夹列表(screens/Folders.tsx 的 .folder-list / .folder-row) ---- */
+/* 玻璃:整个列表放进一张插入式分组卡片 */
+[data-ui="glass"] .folder-list { margin: 0 16px; border-radius: 26px; background: var(--surface); overflow: hidden; }
+[data-ui="glass"] .folder-heading { padding-left: 32px; }
+/* Material:每行一个圆角块 */
+[data-ui="material"] .folder-list { padding: 0 12px; }
+[data-ui="material"] .folder-chunk { row-gap: 2px; }
+[data-ui="material"] .folder-chunk + .folder-chunk { margin-top: 2px; }
+[data-ui="material"] :where(.folder-row) { background: var(--surface); }
+[data-ui="material"] .folder-row { border-radius: 6px; }
+[data-ui="material"] .folder-row[data-first] { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+[data-ui="material"] .folder-row[data-last] { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+[data-ui="material"] .folder-row .folder-body { box-shadow: none; min-height: 76px; }
+[data-ui="material"] .folder-cover { border-radius: 14px; }
+/* 经典:48px 圆角方封面(微信头像),行更紧凑 */
+[data-ui="classic"] .folder-cover { width: 48px; height: 48px; border-radius: 6px; }
+[data-ui="classic"] .folder-body { min-height: 68px; }
+/* 「继续浏览」卡片的圆角跟着风格 */
+[data-ui="glass"] .continue-cover { border-radius: 16px; }
+[data-ui="material"] .continue-cover { border-radius: 20px; }
+[data-ui="classic"] .continue-cover { border-radius: 6px; }
+[data-ui="gallery"] .continue-cover { border-radius: 16px; }
+
+/* ---- 横屏矮屏:各种底部导航收紧 ---- */
+@media (orientation: landscape) and (max-height: 520px) {
+  [data-ui="material"] { --tabbar-space: 52px; }
+  [data-ui="classic"] { --tabbar-space: 48px; }
+  [data-ui="gallery"] { --tabbar-space: 72px; }
+  .dockbar-m3 .dockbar-row { height: 52px; }
+  .dockbar-docked .dockbar-row { height: 48px; }
+  .dockbar-pill .dockbar-row { height: 56px; }
+  .dockbar-pill { padding-bottom: calc(var(--sab) + 6px) !important; }
+  [data-ui="glass"] .home-big-title-text { font-size: 28px; line-height: 34px; }
+}
+
+/* ---- 自定义配色的色相滑条(设置 → 外观,screens/settings/Appearance.tsx) ---- */
+.hue-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; background: transparent; margin: 0; }
+.hue-slider::-webkit-slider-runnable-track { height: 12px; border-radius: 999px; background: var(--hue-track); box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12); }
+.hue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -7px; border-radius: 50%;
+  background: var(--hue-thumb); border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.hue-slider:active::-webkit-slider-thumb { transform: scale(1.12); }
+.hue-slider::-moz-range-track { height: 12px; border-radius: 999px; background: var(--hue-track); }
+.hue-slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--hue-thumb); border: 3px solid #fff; }
