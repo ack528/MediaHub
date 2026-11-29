@@ -32,11 +32,11 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
   return [a.settings, a.update];
 }
 
-/** 当前的界面风格;grid = 首页文件夹用封面网格(风格默认,或者「首页布局」单独指定)。 */
+/** 当前的界面风格;grid = 首页文件夹用卡片/网格排布(风格默认,或者「首页布局」单独指定)。 */
 export function useUi(): UiStyle & { grid: boolean } {
   const { settings } = useApp();
   const st = styleOf(settings.uiStyle);
-  const grid = settings.homeLayout === "grid" || (settings.homeLayout !== "list" && st.home === "grid");
+  const grid = settings.homeLayout === "grid" || (settings.homeLayout !== "list" && st.home !== "list");
   return useMemo(() => ({ ...st, grid }), [st, grid]);
 }
 

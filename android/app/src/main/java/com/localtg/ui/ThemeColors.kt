@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.toArgb
  */
 object ThemeColors {
     private const val PREFS = "theme_colors"
-    private const val DEFAULT_LIGHT = 0xFFF2F2F5.toInt()
-    private const val DEFAULT_DARK = 0xFF0F0F11.toInt()
+    private const val DEFAULT_LIGHT = 0xFFF2F2F7.toInt()
+    private const val DEFAULT_DARK = 0xFF0B0B0E.toInt()
     private const val DEFAULT_ACCENT = 0xFF429AFE.toInt()
 
     @Volatile private var loaded = false

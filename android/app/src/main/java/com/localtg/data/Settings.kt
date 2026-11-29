@@ -35,9 +35,9 @@ data class AppSettings(
     val darkDefaultApplied: Boolean = false,   // 4.0.0 起默认深色:老用户原来的"跟随系统"(当时的默认值)升级时改成深色,只做一次
     val heroLightApplied: Boolean = false,     // 5.0.0 起界面换成 HeroUI,默认浅色:老用户升级时改一次浅色,之后自己改的不受影响
     val glass: String = "on",                 // 液态玻璃:on(按设备能力,默认) / frosted(只要毛玻璃) / off(关,只画半透明膜)
-    // 界面风格与主题配色(6.0.0,docs/28;配色由网页 lib/theme.ts 计算,原生只存设置、用 ThemeColors 里网页发来的结果)
-    val uiStyle: String = "clean",             // 界面风格:clean(简洁,默认) / glass(玻璃) / material / classic(经典) / gallery(相册)
-    val palette: String = "blue",              // 主题配色:blue(默认) / green / sky / pink / red / orange / purple / mono / dynamic(壁纸取色) / custom
+    // 界面风格与主题配色(6.1.0,docs/29;配色由网页 lib/theme.ts 计算,原生只存设置、用 ThemeColors 里网页发来的结果)
+    val uiStyle: String = "glass",             // 界面风格:glass(液态玻璃,默认)/ material / classic / cinema / editorial / bento / monolith / gallery
+    val palette: String = "blue",              // 主题配色:blue / green / sky / pink / red / orange / amber / teal / indigo / purple / terracotta / mono / dynamic / custom
     val customHue: Int = 250,                  // 自定义配色的色相 0–359
     val darkTone: String = "auto",             // 深色模式:auto(跟随风格) / black(纯黑) / tinted(带主题色)
     val homeLayout: String = "auto",           // 首页布局:auto(跟随风格) / list / grid(封面网格)

@@ -1,4 +1,4 @@
-// 点缀色:图标底色用 HeroUI 的语义柔和色(浅色 / 深色主题自动适配),头像占位用彩色渐变(参考 HeroUI 官方示例的头像组)。
+// 点缀色与不同界面风格的设置图标外观(6.1.0, docs/29)
 
 export type Tone = "accent" | "success" | "warning" | "danger" | "violet" | "cyan" | "pink" | "neutral";
 
@@ -36,4 +36,28 @@ export const TONE_TEXT: Record<Tone, string> = {
   cyan: "text-cyan-500",
   pink: "text-pink-500",
   neutral: "text-muted",
+};
+
+/** 暖纸杂志风格:细边框圆环 + 柔和色调图形。 */
+export const TONE_EDITORIAL: Record<Tone, string> = {
+  accent: "border border-border bg-surface-secondary text-accent",
+  success: "border border-border bg-surface-secondary text-success",
+  warning: "border border-border bg-surface-secondary text-warning",
+  danger: "border border-border bg-surface-secondary text-danger",
+  violet: "border border-border bg-surface-secondary text-violet-600 dark:text-violet-300",
+  cyan: "border border-border bg-surface-secondary text-cyan-600 dark:text-cyan-300",
+  pink: "border border-border bg-surface-secondary text-pink-600 dark:text-pink-300",
+  neutral: "border border-border bg-surface-secondary text-muted",
+};
+
+/** 工业极简风格:1px 线框直角方框 + 高对比度主色(危险操作用红色)。 */
+export const TONE_FRAME: Record<Tone, string> = {
+  accent: "border border-border bg-surface-secondary text-accent",
+  success: "border border-border bg-surface-secondary text-foreground",
+  warning: "border border-border bg-surface-secondary text-foreground",
+  danger: "border border-danger/50 bg-danger/10 text-danger",
+  violet: "border border-border bg-surface-secondary text-foreground",
+  cyan: "border border-border bg-surface-secondary text-foreground",
+  pink: "border border-border bg-surface-secondary text-foreground",
+  neutral: "border border-border bg-surface-secondary text-muted",
 };

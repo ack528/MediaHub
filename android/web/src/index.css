@@ -1,56 +1,49 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-/*
- * 配色(6.0.0 重做,对照微信 WeUI、腾讯 TDesign、蚂蚁、有赞、iOS 系统色、Material 3,见 docs/27 第 12 节):
- *  - 三层表面要分得开:页面底 → 卡片 / 列表 → 浮层(菜单、弹窗、底部面板)。
- *    浅色:灰底分组 + 白卡片,浮层也是白的,但靠分层阴影 + 0.5px 描边浮起来(TDesign shadow-2 的做法);
- *    深色:近黑的底,**层级越高越亮**(iOS #000 / #1C1C1E / #2C2C2E、有赞 #000 / #1c1c1e / #37363b、TDesign 依次加亮),
- *    浮层比卡片再亮一档并带一圈很淡的亮边,不靠阴影(深色上阴影看不见)。
- *    以前深色底是偏灰的 #232326、卡片 #2e2e32、菜单 #303035,三者几乎一样,整页发灰发闷、菜单和内容分不开。
- *  - 文字不用纯黑 / 纯白:主文字 ≈ 90% 不透明度(微信、TDesign 都是 0.9),次级 ≈ 55~60%。
- *  - 卡片不再用 HeroUI 默认的大面积柔和阴影(组件库味),只留 0.5px 描边。
- */
 :root, .light, [data-theme="light"] {
-  --background: #f2f2f5;          /* 分组页面的底(设置、时间线、随机) */
-  --list-bg: #ffffff;             /* 列表页的底(首页文件夹列表) */
-  --surface: #ffffff;             /* 卡片、分组 */
-  --surface-secondary: #f5f5f7;   /* 卡片里再嵌一块(浏览历史列表等) */
-  --surface-tertiary: #e9e9ed;    /* 图片还没加载出来的占位 */
-  --overlay: #ffffff;             /* 菜单、弹窗、底部面板:白色 + 阴影 + 描边 */
-  --default: #ebebef;             /* 次要按钮、标签、开关轨道等填充 */
-  --field-background: #f2f2f5;
-  --segment: #ffffff;             /* 分段控件选中块(在 default 轨道上) */
+  --background: #f2f2f7;
+  --list-bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-secondary: #f5f5f9;
+  --surface-tertiary: #e8e8ee;
+  --overlay: #ffffff;
+  --default: #e9e9ef;
+  --field-background: #f2f2f7;
+  --segment: #ffffff;
   --foreground: #1a1a1d;
-  --muted: #6c6c72;               /* 灰底 / 白底上都 ≥ 4.5:1(以前 #71717a 在灰底上只有 4.1) */
-  --accent: #0a6fe8;              /* 比 HeroUI 默认蓝 #0485F7 深一点:白底上 4.7:1(原来 3.7),按钮白字也更清楚 */
-  --border: #d9d9de;
-  --separator: #dcdce1;           /* 0.5px 细线用,比 1px 线的颜色深一点 */
+  --muted: #686870;
+  --accent: #0a6fe8;
+  --border: #d6d6dc;
+  --separator: #dcdce2;
   --backdrop: rgba(0, 0, 0, 0.42);
   --surface-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.05);
   --overlay-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 3px 14px 2px rgba(0, 0, 0, 0.05), 0 8px 10px 1px rgba(0, 0, 0, 0.06), 0 5px 5px -3px rgba(0, 0, 0, 0.08);
+  --cover-rim: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --font-display: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+  --font-tech: ui-monospace, "JetBrains Mono", "Roboto Mono", Menlo, monospace;
 }
 .dark, [data-theme="dark"] {
-  --background: #0f0f11;
-  --list-bg: #0f0f11;
-  --surface: #1c1c1f;
-  --surface-secondary: #252529;
-  --surface-tertiary: #2a2a2e;
-  --overlay: #2a2a2e;             /* 比卡片亮一档:菜单、弹窗一眼就和内容分开 */
-  --default: #2e2e33;
-  --field-background: #2e2e33;
-  --segment: #48484e;
-  --foreground: #e8e8eb;
-  --muted: #96969c;
-  --border: #3a3a3f;
-  --separator: #333337;
-  --accent: oklch(0.68 0.17 254);  /* 近黑底上稍微提亮,和 iOS #0A84FF、蚂蚁 #3086FF 一样的做法 */
+  --background: #0b0b0e;
+  --list-bg: #0b0b0e;
+  --surface: #18181c;
+  --surface-secondary: #222227;
+  --surface-tertiary: #2a2a30;
+  --overlay: #28282e;
+  --default: #2c2c32;
+  --field-background: #26262c;
+  --segment: #46464e;
+  --foreground: #ededf0;
+  --muted: #9898a0;
+  --border: #393940;
+  --separator: #303036;
+  --accent: #429afe;
   --backdrop: rgba(0, 0, 0, 0.62);
-  --surface-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.04);
+  --surface-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.05);
   --overlay-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.09), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --cover-rim: inset 0 0 0 0.5px rgba(255, 255, 255, 0.11);
 }
 
-/* 安全区:原生把状态栏 / 导航栏高度推过来(--sat / --sab),浏览器里退回 env() */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
@@ -76,16 +69,10 @@ body {
 input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 img { -webkit-user-drag: none; }
 
-/* 每一页是自己的滚动容器:被盖住时保留滚动位置 */
 .page { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  /* 横屏时刘海 / 圆角 / 侧边导航栏的位置(原生推来的 --sal / --sar),内容不被它们遮住 */
   padding-left: var(--sal); padding-right: var(--sar); }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-
-
-/* 列表项不用 content-visibility:屏幕外的格子按估算高度占位,滑进来时变成真实高度,
-   滚动位置跟着被修正 —— 快速滑动时上下的内容会跳动 / 抖动。每一项本来就有固定的宽高比,真实高度从一开始就对。 */
 
 .img-fade { animation: img-in 220ms ease-out; }
 @keyframes img-in { from { opacity: 0; } to { opacity: 1; } }
@@ -93,10 +80,8 @@ img { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   .fade-through, .img-fade { animation: none; }
 }
-/* 低端设备(main.tsx 按核数 / 内存判定):去掉装饰性的淡入,少做点 */
 .perf-low .img-fade, .perf-low .fade-through { animation: none; }
 
-/* 登录页 ↔ 首页:fade through(以前版本:淡入 210ms 延迟 90ms + 从 0.92 放大 300ms) */
 .fade-through { animation: fade-through-in 300ms cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes fade-through-in {
   0% { opacity: 0; transform: scale(0.92); }
@@ -104,11 +89,6 @@ img { -webkit-user-drag: none; }
   100% { opacity: 1; transform: none; }
 }
 
-/*
- * 按压反馈(lib/press.ts 加的 data-pressing):按下要快(60~90ms 内就到位),松开慢一点淡回去(约 200ms),
- * 和原生列表 / iOS 高亮的手感一致。row = 整行变灰;tile = 缩略图里的图片微缩并压暗(格子本身不动,返回动画的落点不受影响);
- * card = 整张卡片微缩;dim = 压暗(圆角气泡、文字按钮)。
- */
 [data-press] { -webkit-tap-highlight-color: transparent; }
 [data-press="row"] { transition: background-color 200ms ease-out; }
 [data-press="row"][data-pressing] { background-color: var(--default); transition-duration: 60ms; }
@@ -119,66 +99,54 @@ img { -webkit-user-drag: none; }
 [data-press="dim"] { transition: filter 200ms ease-out, opacity 200ms ease-out; }
 [data-press="dim"][data-pressing] { filter: brightness(0.86); transition-duration: 60ms; }
 .dark [data-press="dim"][data-pressing] { filter: brightness(1.2); }
-/* HeroUI 按钮:react-aria 的按下状态松手就没了,快点时只闪一帧;按压管理器补上至少 120ms */
 .button[data-pressing]:not([data-pressed="true"]) { transform: scale(0.97); transition-duration: 90ms; }
 
-/* ---- 首页 ---- */
+/* ---- 通用工具 ---- */
 .bg-list { background-color: var(--list-bg); }
-/* 0.5px 细线(高分屏上是 1 个物理像素),从文字处开始 */
 .hairline-t { box-shadow: inset 0 0.5px 0 var(--separator); }
-/* 顶栏:大标题在内容里跟着滚走,滚过之后顶栏里的小标题淡入(只改透明度) */
+.cover-rim::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--cover-rim); pointer-events: none; }
+.font-display { font-family: var(--font-display); }
+.font-tech { font-family: var(--font-tech); }
+
 .home-bar-title { opacity: 0; transition: opacity 180ms ease-out; }
 .home-bar[data-collapsed] .home-bar-title { opacity: 1; }
 .home-tabs { top: calc(var(--sat) + 3.5rem); box-shadow: inset 0 -0.5px 0 var(--separator); }
 .drive-tab-bar { transition: transform 260ms cubic-bezier(0.2, 0, 0, 1), width 260ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms; }
-/* 下拉刷新的转圈 */
 .ptr-spin { animation: ptr-spin 0.8s linear infinite; stroke-dasharray: 30 60; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
-/* 骨架屏换成内容 / 新加载的块:淡入,不硬切 */
 .fade-in-150 { animation: fade-in 150ms ease-out both; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-/* 继续浏览的卡片:错开 40ms 上浮淡入 */
 .continue-card { animation: rise-in 320ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-/* 选择模式:勾上时圆点弹一下 */
 .select-pop { animation: select-pop 260ms cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes select-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
-/* 设置里关掉动画 / 系统"移除动画":按压只变色不缩放,入场直接出现 */
 .motion-off .continue-card, .motion-off .fade-in-150, .motion-off .select-pop { animation: none; }
 .motion-off .drive-tab-bar { transition: none; }
 .motion-off [data-press="tile"][data-pressing] .press-scale, .motion-off [data-press="card"][data-pressing], .motion-off .button[data-pressing] { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .continue-card, .fade-in-150, .select-pop { animation: none; }
-}
-@media (prefers-reduced-motion: reduce) {
   [data-press="tile"][data-pressing] .press-scale, [data-press="card"][data-pressing] { transform: none; }
 }
 
-/* 查看器正在看的那一格:滚到看得见的地方时留出顶栏的高度 */
-[data-item] { scroll-margin-top: calc(var(--sat) + 72px); scroll-margin-bottom: calc(var(--sab) + 16px); }
+/* 查看器正在看的那一格:留出顶栏 + 快捷控制条的高度 */
+[data-item] { scroll-margin-top: calc(var(--sat) + 108px); scroll-margin-bottom: calc(var(--sab) + 16px); }
 
-/* 首页底部导航(照 IT 之家):液态玻璃胶囊 + 镜片(平时浅灰,按下变成透明的玻璃泡) */
-:root { --tabbar-cut: #fff; } /* 实心图标里挖出来的细节色 */
-.dark { --tabbar-cut: #2a2a2e; }
+/* 液态玻璃胶囊底部导航 */
+:root { --tabbar-cut: #fff; }
+.dark { --tabbar-cut: #28282e; }
 .tabbar-glass {
-  background: rgb(255 255 255 / 0.5);
+  background: rgb(255 255 255 / 0.54);
   box-shadow:
     0 10px 30px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06),
     inset 1.5px 1.5px 0 rgb(255 255 255 / 0.85), inset -1px -1px 0 rgb(255 255 255 / 0.45),
     inset 0 0 12px rgb(255 255 255 / 0.35), 0 0 0 0.5px rgb(0 0 0 / 0.08);
 }
-/* 玻璃表面的高光:左上亮、往右下淡 */
 .tabbar-sheen {
   background: linear-gradient(160deg, rgb(255 255 255 / 0.55) 0%, rgb(255 255 255 / 0.08) 38%, rgb(255 255 255 / 0) 60%, rgb(255 255 255 / 0.12) 100%);
   mix-blend-mode: soft-light;
 }
-.tabbar-lens {
-  --press: 0;
-  will-change: transform;
-}
-/* 平时:浅灰镜片(按下时淡掉) */
+.tabbar-lens { --press: 0; will-change: transform; }
 .tabbar-lens-fill { background: rgb(0 0 0 / 0.07); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.6); opacity: calc(1 - var(--press)); }
-/* 按下:玻璃泡的亮边、一圈淡淡的彩色折射边、浮起来的阴影 */
 .tabbar-lens-rim {
   opacity: var(--press);
   background: radial-gradient(120% 90% at 30% 15%, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.12) 100%);
@@ -195,15 +163,13 @@ img { -webkit-user-drag: none; }
   opacity: 0.8;
 }
 .dark .tabbar-glass {
-  /* 深色列表上内容比较密:不透明度高一些,透出来的文字不再发浑 */
-  background: color-mix(in srgb, var(--overlay) 86%, transparent); /* 跟着配色(纯黑 / 带主题色的深色)走 */
+  background: color-mix(in srgb, var(--overlay) 86%, transparent);
   box-shadow:
     0 10px 30px rgb(0 0 0 / 0.45),
     inset 1.5px 1.5px 0 rgb(255 255 255 / 0.18), inset -1px -1px 0 rgb(255 255 255 / 0.06),
     inset 0 0 12px rgb(255 255 255 / 0.05);
 }
 .dark .tabbar-sheen { opacity: 0.35; }
-/* 关闭玻璃效果:不采样背后的内容(省 GPU),只是一层接近不透明的底色 */
 .tabbar-solid {
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.08);
@@ -212,13 +178,12 @@ img { -webkit-user-drag: none; }
 .dark .tabbar-lens-fill { background: rgb(255 255 255 / 0.12); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12); }
 .dark .tabbar-lens-rim { background: radial-gradient(120% 90% at 30% 15%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0.06) 100%); }
 
-/* ---- 横屏(矮屏):顶栏、底部导航都收紧,留出更多内容空间 ---- */
+/* ---- 横屏矮屏收紧 ---- */
 :root { --tabbar-space: 88px; }
 .hdr { height: 3.5rem; }
 .hdr-lg { height: 4rem; }
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --tabbar-space: 64px; }
-  /* 横屏矮屏:首页不要大标题,顶栏一直显示小标题 */
   .home-big-title { display: none; }
   .home-bar-title { opacity: 1; }
   .home-tabs { top: calc(var(--sat) + 2.75rem); }
@@ -226,53 +191,99 @@ img { -webkit-user-drag: none; }
   .hdr-title-lg { font-size: 1.25rem; line-height: 1.5rem; }
   .tabbar-nav { padding-bottom: calc(var(--sab) + 6px) !important; }
   .tabbar-nav > div { transform: scale(0.85); transform-origin: bottom center; }
+  .chat-quickbar { display: none !important; }
 }
 
 /* =====================================================================================
- * 界面风格(docs/28 §5)。<html data-ui="clean|glass|material|classic|gallery"> 由 lib/theme.ts 设置;
- * 颜色变量(--background、--accent……)也由它写在 <html> 的内联样式上。
- * 这些规则不在 @layer 里,优先于 Tailwind 的工具类;行的底色用 :where() 压低优先级,让按下变灰的规则还能生效。
+ * 8 套差异化界面风格(docs/29):glass | material | classic | cinema | editorial | bento | monolith | gallery
  * ===================================================================================== */
 
-/* ---- 圆角:HeroUI 和 Tailwind 的 rounded-xl / 2xl / 3xl 都是 --radius 的倍数,改一个变量整体变 ---- */
-[data-ui="glass"] { --radius: 0.5625rem; }    /* iOS 26:更大的圆角(3xl = 27px) */
-[data-ui="material"] { --radius: 0.5625rem; } /* M3 Expressive 的大圆角 */
-[data-ui="classic"] { --radius: 0.3125rem; }  /* 微信:克制的小圆角(按钮 / 卡片 5~15px) */
+/* ---- 圆角 / 阴影基准 ---- */
+[data-ui="glass"] { --radius: 0.5625rem; --tabbar-space: 88px; }
+[data-ui="material"] { --radius: 0.5625rem; --tabbar-space: 64px; }
+[data-ui="classic"] { --radius: 0.3125rem; --tabbar-space: 56px; }
+[data-ui="cinema"] { --radius: 0.5rem; --tabbar-space: 86px; }
+[data-ui="editorial"] { --radius: 0.375rem; --tabbar-space: 84px; }
+[data-ui="bento"] { --radius: 0.5rem; --tabbar-space: 86px; }
+[data-ui="monolith"] { --radius: 0.25rem; --tabbar-space: 58px; --surface-shadow: none; }
+[data-ui="gallery"] { --radius: 0.5rem; --tabbar-space: 92px; }
 
-/* ---- 底部导航占的高度(TAB_BAR_SPACE = 系统导航栏 + 这个) ---- */
-[data-ui="material"] { --tabbar-space: 64px; }
-[data-ui="classic"] { --tabbar-space: 56px; }
-[data-ui="gallery"] { --tabbar-space: 92px; }
+.light[data-ui="bento"] { --surface-shadow: 0 2px 10px rgb(18 28 54 / 0.045), 0 0 0 0.5px rgb(18 28 54 / 0.06); }
+.dark[data-ui="bento"] { --surface-shadow: 0 4px 16px rgb(0 0 0 / 0.28), inset 0 0 0 0.5px rgb(255 255 255 / 0.06); }
+[data-ui="monolith"] { --overlay-shadow: 0 0 0 1px var(--border), 0 12px 28px rgb(0 0 0 / 0.24); }
+[data-ui="editorial"] { --surface-shadow: 0 0 0 1px var(--border); }
 
-/* ---- 三种不透明的底部导航(components/DockBar.tsx) ---- */
+/* ---- 影院顶部环境光 & 工业极简点阵 ---- */
+.cinema-ambient {
+  background: radial-gradient(92% 240px at 50% -20px, color-mix(in oklab, var(--accent) 22%, transparent), transparent 76%);
+}
+.dot-grid {
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 12%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+/* ---- 7 种不透明 / 风格化底部导航(components/DockBar.tsx) ---- */
 .dockbar-m3 { --dock-bg: var(--surface-tertiary); background: var(--dock-bg); --tabbar-cut: color-mix(in oklab, var(--accent) 15%, var(--dock-bg)); }
 .dockbar-m3 .dockbar-row { height: 64px; }
+
 .dockbar-docked { --dock-bg: var(--surface-secondary); background: var(--dock-bg); box-shadow: inset 0 0.5px 0 var(--separator); --tabbar-cut: var(--dock-bg); }
 .dockbar-docked .dockbar-row { height: 56px; }
+
 .dockbar-pill .dockbar-row { height: 64px; background: var(--overlay); box-shadow: var(--overlay-shadow); --tabbar-cut: color-mix(in oklab, var(--accent) 15%, var(--overlay)); }
-/* M3 的选中指示器:从中间横向展开,带一点回弹(Expressive 的弹簧);相册的胶囊整块滑过去 */
+
+.dockbar-cinema .dockbar-row {
+  height: 60px;
+  background: color-mix(in oklab, var(--overlay) 92%, #000);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35), inset 0 0 0 0.5px color-mix(in oklab, var(--accent) 26%, var(--border));
+  --tabbar-cut: var(--overlay);
+}
+
+.dockbar-editorial .dockbar-row {
+  height: 58px;
+  background: var(--surface);
+  box-shadow: 0 8px 22px rgb(35 30 24 / 0.1), 0 0 0 1px var(--border);
+  --tabbar-cut: var(--surface);
+}
+.dark .dockbar-editorial .dockbar-row { box-shadow: 0 10px 26px rgb(0 0 0 / 0.45), 0 0 0 1px var(--border); }
+
+.dockbar-bento .dockbar-row {
+  height: 62px;
+  background: var(--overlay);
+  box-shadow: 0 8px 26px rgb(18 28 54 / 0.12), 0 0 0 0.5px var(--border);
+  --tabbar-cut: color-mix(in oklab, var(--accent) 14%, var(--overlay));
+}
+.dark .dockbar-bento .dockbar-row { box-shadow: 0 10px 28px rgb(0 0 0 / 0.5), inset 0 0 0 0.5px rgb(255 255 255 / 0.08); }
+
+.dockbar-monolith {
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--border);
+  --tabbar-cut: var(--surface);
+}
+.dockbar-monolith .dockbar-row { height: 56px; }
+
 .dockbar-ind { transform: scaleX(0.3); opacity: 0; transition: transform 380ms cubic-bezier(0.3, 1.35, 0.5, 1), opacity 140ms ease-out; }
 .dockbar-ind.is-on { transform: none; opacity: 1; }
 .dockbar-slide { transition: transform 320ms cubic-bezier(0.2, 0, 0, 1); }
 .motion-off .dockbar-ind, .motion-off .dockbar-slide { transition: none; }
 
-/* ---- 分组列表(components/List.tsx 的 .lg / .lg-card;卡片的每个直接子元素就是一行) ---- */
-/* 玻璃:iOS 插入式分组 */
+/* ---- 分组列表(.lg / .lg-card) ---- */
+/* 玻璃:iOS 26 插入式分组 */
 [data-ui="glass"] .lg-card { border-radius: 26px; padding: 0; overflow: hidden; }
 [data-ui="glass"] .lg-card > * { position: relative; border-radius: 0; padding: 12px 16px; }
 [data-ui="glass"] .lg-card > [data-icon] { --sep-inset: 58px; }
-/* 经典:微信的通栏分组,组之间 8px 灰色间隔 */
+
+/* 经典:微信通栏分组 */
 [data-ui="classic"] .lg { padding-left: 0; padding-right: 0; }
 [data-ui="classic"] .lg-card { border-radius: 0; padding: 0; box-shadow: none; }
 [data-ui="classic"] .lg-card > * { position: relative; border-radius: 0; padding: 14px 16px; }
 [data-ui="classic"] .lg-card > [data-icon] { --sep-inset: 52px; }
 [data-ui="classic"] .lg-stack { gap: 8px; }
-/* 这两种的行间分隔线从文字处开始(有图标的行多缩进一段) */
 :is([data-ui="glass"], [data-ui="classic"]) .lg-card > * + *::before {
   content: ""; position: absolute; top: 0; right: 0; left: var(--sep-inset, 16px); height: 0.5px; background: var(--separator); pointer-events: none;
 }
-:is([data-ui="glass"], [data-ui="classic"], [data-ui="material"]) .lg-divider { display: none; }
-/* Material:Android 16 的分段列表 —— 每行一个圆角块,组两端 24px、中间 6px,间隙 2px;组标题强调色 */
+:is([data-ui="glass"], [data-ui="classic"], [data-ui="material"], [data-ui="editorial"], [data-ui="monolith"]) .lg-divider { display: none; }
+
+/* Material:Android 16 分段列表 */
 [data-ui="material"] .lg-card { background: transparent; padding: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; gap: 2px; }
 [data-ui="material"] :where(.lg-card > *) { background: var(--surface); }
 [data-ui="material"] .lg-card > * { border-radius: 6px; padding: 14px 16px; }
@@ -280,8 +291,31 @@ img { -webkit-user-drag: none; }
 [data-ui="material"] .lg-card > :last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
 [data-ui="material"] .lg-title { color: var(--accent); font-size: 14px; font-weight: 600; }
 
+/* 暖纸杂志:1px 暖框卡片 + 衬线/雅致组标题 */
+[data-ui="editorial"] .lg-card { border-radius: 14px; padding: 0; border: 1px solid var(--border); box-shadow: none; overflow: hidden; }
+[data-ui="editorial"] .lg-card > * { position: relative; border-radius: 0; padding: 13px 16px; }
+[data-ui="editorial"] .lg-card > * + *::before {
+  content: ""; position: absolute; top: 0; right: 16px; left: 16px; height: 1px; background: var(--separator); pointer-events: none;
+}
+[data-ui="editorial"] .lg-title { font-family: var(--font-display); font-size: 13px; letter-spacing: 0.02em; color: var(--muted); }
+
+/* 轻盈便当:悬浮纯白模块卡 */
+[data-ui="bento"] .lg-card { border-radius: 20px; padding: 6px; box-shadow: var(--surface-shadow); }
+[data-ui="bento"] .lg-card > * { border-radius: 14px; }
+[data-ui="bento"] .lg-title { font-size: 13px; font-weight: 600; color: var(--foreground); opacity: 0.72; }
+
+/* 工业极简:锐角 4px + 1px 线框 + 等宽组标题 */
+[data-ui="monolith"] .lg-card { border-radius: 6px; padding: 0; border: 1px solid var(--border); box-shadow: none; overflow: hidden; }
+[data-ui="monolith"] .lg-card > * { position: relative; border-radius: 0; padding: 12px 14px; }
+[data-ui="monolith"] .lg-card > * + *::before {
+  content: ""; position: absolute; top: 0; right: 0; left: 0; height: 1px; background: var(--separator); pointer-events: none;
+}
+[data-ui="monolith"] .lg-title { font-family: var(--font-tech); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* 暗影影院:高质感暗调大圆角卡片 */
+[data-ui="cinema"] .lg-card { border-radius: 20px; padding: 6px; border: 0.5px solid var(--border); box-shadow: none; }
+
 /* ---- 顶栏 ---- */
-/* 玻璃:顶栏下沿 14px 渐隐(iOS 26 的滚动边缘效果,不用 backdrop-filter);图标按钮是玻璃圆钮 */
 [data-ui="glass"] :is(.page-header, .home-bar)::after {
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
   background: linear-gradient(var(--hdr-fade, var(--background)), transparent);
@@ -295,13 +329,24 @@ img { -webkit-user-drag: none; }
   background: color-mix(in oklab, var(--overlay) 85%, transparent);
   box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 10px rgb(0 0 0 / 0.3);
 }
-[data-ui="glass"] .home-big-title-text { font-size: 34px; line-height: 41px; font-weight: 700; }
+[data-ui="glass"] .home-big-title-text { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.02em; }
+[data-ui="editorial"] .page-header { border-bottom: 1px solid var(--separator); }
+[data-ui="monolith"] .page-header { border-bottom: 1px solid var(--border); }
+[data-ui="monolith"] :is(.page-header, .home-bar) .button--icon-only {
+  border-radius: 6px; border: 1px solid var(--border); background: var(--surface);
+}
+[data-ui="bento"] :is(.page-header, .home-bar) .button--icon-only {
+  background: var(--surface); box-shadow: var(--surface-shadow);
+}
+[data-ui="cinema"] :is(.page-header, .home-bar) .button--icon-only {
+  background: color-mix(in oklab, var(--surface) 85%, transparent); border: 0.5px solid var(--border);
+}
 
-/* ---- 首页文件夹列表(screens/Folders.tsx 的 .folder-list / .folder-row) ---- */
-/* 玻璃:整个列表放进一张插入式分组卡片 */
-[data-ui="glass"] .folder-list { margin: 0 16px; border-radius: 26px; background: var(--surface); overflow: hidden; }
+/* ---- 首页文件夹列表(.folder-list / .folder-row) ---- */
+[data-ui="glass"] .folder-list { margin: 0 16px; border-radius: 26px; background: var(--surface); box-shadow: var(--surface-shadow); overflow: hidden; }
 [data-ui="glass"] .folder-heading { padding-left: 32px; }
-/* Material:每行一个圆角块 */
+[data-ui="glass"] .folder-row { padding-left: 14px; }
+
 [data-ui="material"] .folder-list { padding: 0 12px; }
 [data-ui="material"] .folder-chunk { row-gap: 2px; }
 [data-ui="material"] .folder-chunk + .folder-chunk { margin-top: 2px; }
@@ -311,28 +356,84 @@ img { -webkit-user-drag: none; }
 [data-ui="material"] .folder-row[data-last] { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
 [data-ui="material"] .folder-row .folder-body { box-shadow: none; min-height: 76px; }
 [data-ui="material"] .folder-cover { border-radius: 14px; }
-/* 经典:48px 圆角方封面(微信头像),行更紧凑 */
+
+[data-ui="classic"] .folder-list { background: var(--surface); }
 [data-ui="classic"] .folder-cover { width: 48px; height: 48px; border-radius: 6px; }
-[data-ui="classic"] .folder-body { min-height: 68px; }
-/* 「继续浏览」卡片的圆角跟着风格 */
+[data-ui="classic"] .folder-body { min-height: 66px; }
+
+[data-ui="editorial"] .folder-list { padding: 0 16px; }
+[data-ui="editorial"] .folder-chunk { row-gap: 10px; }
+[data-ui="editorial"] .folder-chunk + .folder-chunk { margin-top: 10px; }
+[data-ui="editorial"] :where(.folder-row) { background: var(--surface); }
+[data-ui="editorial"] .folder-row { border-radius: 12px; border: 1px solid var(--border); padding-left: 12px; }
+[data-ui="editorial"] .folder-row .folder-body { box-shadow: none; min-height: 76px; padding-right: 12px; }
+[data-ui="editorial"] .folder-cover { border-radius: 8px; }
+[data-ui="editorial"] .folder-title { font-family: var(--font-display); font-weight: 600; }
+
+[data-ui="monolith"] .folder-list { padding: 0 12px; }
+[data-ui="monolith"] .folder-chunk { row-gap: 6px; }
+[data-ui="monolith"] .folder-chunk + .folder-chunk { margin-top: 6px; }
+[data-ui="monolith"] :where(.folder-row) { background: var(--surface); }
+[data-ui="monolith"] .folder-row { border-radius: 6px; border: 1px solid var(--border); padding-left: 10px; }
+[data-ui="monolith"] .folder-row .folder-body { box-shadow: none; min-height: 66px; padding-right: 10px; }
+[data-ui="monolith"] .folder-cover { width: 46px; height: 46px; border-radius: 4px; }
+[data-ui="monolith"] .folder-meta { font-family: var(--font-tech); font-size: 11px; letter-spacing: 0.03em; }
+
+[data-ui="bento"] .folder-list { padding: 0 14px; }
+[data-ui="bento"] .folder-chunk { row-gap: 8px; }
+[data-ui="bento"] .folder-chunk + .folder-chunk { margin-top: 8px; }
+[data-ui="bento"] :where(.folder-row) { background: var(--surface); }
+[data-ui="bento"] .folder-row { border-radius: 18px; box-shadow: var(--surface-shadow); padding-left: 12px; }
+[data-ui="bento"] .folder-row .folder-body { box-shadow: none; min-height: 74px; padding-right: 14px; }
+[data-ui="bento"] .folder-cover { border-radius: 12px; }
+
+[data-ui="cinema"] .folder-list { padding: 0 14px; }
+[data-ui="cinema"] .folder-chunk { row-gap: 8px; }
+[data-ui="cinema"] .folder-chunk + .folder-chunk { margin-top: 8px; }
+[data-ui="cinema"] :where(.folder-row) { background: var(--surface); }
+[data-ui="cinema"] .folder-row { border-radius: 16px; border: 0.5px solid var(--border); padding-left: 12px; }
+[data-ui="cinema"] .folder-row .folder-body { box-shadow: none; }
+
+/* 「继续浏览」封面圆角 */
 [data-ui="glass"] .continue-cover { border-radius: 16px; }
 [data-ui="material"] .continue-cover { border-radius: 20px; }
 [data-ui="classic"] .continue-cover { border-radius: 6px; }
-[data-ui="gallery"] .continue-cover { border-radius: 16px; }
+[data-ui="cinema"] .continue-cover { border-radius: 18px; }
+[data-ui="editorial"] .continue-cover { border-radius: 10px; }
+[data-ui="bento"] .continue-cover { border-radius: 14px; }
+[data-ui="monolith"] .continue-cover { border-radius: 4px; }
+[data-ui="gallery"] .continue-cover { border-radius: 18px; }
 
-/* ---- 横屏矮屏:各种底部导航收紧 ---- */
+/* ---- 内页(Chat / Search / Random)风格微调 ---- */
+[data-ui="monolith"] .media-tile,
+[data-ui="monolith"] .timeline-bubble-box,
+[data-ui="monolith"] .feed-card-box { border-radius: 4px !important; border: 1px solid var(--border); }
+[data-ui="editorial"] .timeline-bubble-box,
+[data-ui="editorial"] .feed-card-box { border-radius: 10px !important; border: 1px solid var(--border); }
+[data-ui="classic"] .timeline-bubble-box,
+[data-ui="classic"] .feed-card-box { border-radius: 8px !important; }
+[data-ui="bento"] .timeline-bubble-box,
+[data-ui="bento"] .feed-card-box { border-radius: 16px !important; box-shadow: var(--surface-shadow); }
+[data-ui="editorial"] .day-pill { font-family: var(--font-display); border: 1px solid var(--border); }
+[data-ui="monolith"] .day-pill { font-family: var(--font-tech); border-radius: 4px; border: 1px solid var(--border); }
+
+/* ---- 横屏矮屏收紧 ---- */
 @media (orientation: landscape) and (max-height: 520px) {
   [data-ui="material"] { --tabbar-space: 52px; }
   [data-ui="classic"] { --tabbar-space: 48px; }
+  [data-ui="monolith"] { --tabbar-space: 48px; }
+  [data-ui="cinema"] { --tabbar-space: 66px; }
+  [data-ui="editorial"] { --tabbar-space: 66px; }
+  [data-ui="bento"] { --tabbar-space: 68px; }
   [data-ui="gallery"] { --tabbar-space: 72px; }
   .dockbar-m3 .dockbar-row { height: 52px; }
-  .dockbar-docked .dockbar-row { height: 48px; }
-  .dockbar-pill .dockbar-row { height: 56px; }
-  .dockbar-pill { padding-bottom: calc(var(--sab) + 6px) !important; }
+  .dockbar-docked .dockbar-row, .dockbar-monolith .dockbar-row { height: 48px; }
+  .dockbar-pill .dockbar-row, .dockbar-cinema .dockbar-row, .dockbar-editorial .dockbar-row, .dockbar-bento .dockbar-row { height: 54px; }
+  .dockbar-pill, .dockbar-cinema, .dockbar-editorial, .dockbar-bento { padding-bottom: calc(var(--sab) + 6px) !important; }
   [data-ui="glass"] .home-big-title-text { font-size: 28px; line-height: 34px; }
 }
 
-/* ---- 自定义配色的色相滑条(设置 → 外观,screens/settings/Appearance.tsx) ---- */
+/* ---- 自定义配色的色相滑条 ---- */
 .hue-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; background: transparent; margin: 0; }
 .hue-slider::-webkit-slider-runnable-track { height: 12px; border-radius: 999px; background: var(--hue-track); box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12); }
 .hue-slider::-webkit-slider-thumb {

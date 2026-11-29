@@ -94,11 +94,11 @@ export function NavProvider({ children, render }: { children: ReactNode; render:
   return (
     <NavCtx.Provider value={value}>
       <ActiveCtx.Provider value={active && mockStack.length === 0}>
-        <div className="absolute inset-0" inert={mockStack.length > 0 || undefined}>{children}</div>
+        <div className="absolute inset-0 isolate" inert={mockStack.length > 0 || undefined}>{children}</div>
       </ActiveCtx.Provider>
       {mockStack.map((r, i) => (
         <ActiveCtx.Provider key={i} value={i === mockStack.length - 1}>
-          <div className="absolute inset-0 bg-background" style={{ zIndex: i + 1 }}>{render(r)}</div>
+          <div className="absolute inset-0 isolate bg-background" style={{ zIndex: i + 40 }}>{render(r)}</div>
         </ActiveCtx.Provider>
       ))}
     </NavCtx.Provider>

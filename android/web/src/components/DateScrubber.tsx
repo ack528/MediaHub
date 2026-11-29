@@ -114,9 +114,8 @@ export function DayPill({ top }: { top: ValueStore<number | null> }) {
   const cur = useSyncExternalStore(top.sub, top.get);
   if (cur == null) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-10 flex justify-center" style={{ top: "calc(var(--sat) + 62px)" }}>
-      {/* 实底(不是半透明的软色):浮在图片上也看得清 */}
-      <span className="rounded-full bg-surface/95 px-3 py-1 text-xs font-medium text-accent shadow-overlay">{dayLabel(new Date(cur).toISOString())}</span>
+    <div className="pointer-events-none fixed inset-x-0 z-10 flex justify-center" style={{ top: "calc(var(--sat) + 104px)" }}>
+      <span className="day-pill rounded-full bg-surface/95 px-3 py-1 text-xs font-medium text-accent shadow-overlay">{dayLabel(new Date(cur).toISOString())}</span>
     </div>
   );
 }

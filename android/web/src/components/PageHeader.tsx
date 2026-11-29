@@ -4,14 +4,8 @@ import type { ReactNode } from "react";
 import { useUi } from "../lib/app";
 
 /**
- * 页面顶栏:吸顶、和页面一样的实色背景(不用 backdrop-filter:标签切换淡入时 WebView 画不出模糊,顶栏会先消失再闪出来)。左侧返回,中间标题 / 副标题,右侧操作按钮。
- * large = 首页标签页的大标题样式(没有返回键)。
- *
- * 跟着界面风格(docs/28 §5):
- *  - 玻璃:二级页标题居中、返回是 ‹ 玻璃圆钮,大标题 34px 粗体;顶栏下沿渐隐(iOS 的滚动边缘效果,index.css);
- *  - 经典:标题一律居中(微信的标签页也是居中小标题),灰底;
- *  - Material:左对齐,大标题 28px;
- *  - 简洁 / 相册:左对齐,大标题 24px。
+ * 页面顶栏:吸顶、实色背景(避免 WebView 转场时模糊闪白)。
+ * 随 8 套界面风格自动调整对齐、字阶、字体与返回按钮形态(docs/29)。
  */
 export function PageHeader({
   title, subtitle, onBack, actions, large, children, leading,
@@ -21,7 +15,6 @@ export function PageHeader({
   onBack?: () => void;
   actions?: ReactNode;
   large?: boolean;
-  /** 顶栏下方附加的一行(标签栏、搜索框…) */
   children?: ReactNode;
   leading?: ReactNode;
 }) {
@@ -49,8 +42,14 @@ export function PageHeader({
   }
   const big = ui.id === "glass" ? "text-[34px] leading-[41px] font-bold tracking-tight"
     : ui.id === "material" ? "text-[28px] leading-9 font-medium"
-    : "text-2xl font-semibold";
-  const small = ui.id === "material" ? "text-xl leading-tight font-medium" : "text-base leading-tight font-semibold";
+    : ui.id === "editorial" ? "font-display text-[28px] leading-9 font-bold tracking-tight"
+    : ui.id === "monolith" ? "text-[24px] leading-8 font-bold tracking-tight uppercase"
+    : ui.id === "cinema" ? "text-[28px] leading-9 font-bold tracking-tight"
+    : "text-[26px] leading-8 font-bold tracking-tight";
+  const small = ui.id === "material" ? "text-xl leading-tight font-medium"
+    : ui.id === "editorial" ? "font-display text-[18px] leading-tight font-semibold"
+    : ui.id === "monolith" ? "text-[15px] leading-tight font-bold tracking-wide uppercase"
+    : "text-base leading-tight font-semibold";
   return (
     <header className="page-header sticky top-0 z-20 bg-background pt-safe">
       <div className={`hdr flex items-center gap-1 px-2 ${large ? "hdr-lg" : ""}`}>
@@ -58,7 +57,7 @@ export function PageHeader({
         {leading}
         <div className={`min-w-0 flex-1 ${onBack || leading ? "px-1" : "px-3"}`}>
           <h1 className={`truncate text-foreground ${large ? `hdr-title-lg ${big}` : small}`}>{title}</h1>
-          {subtitle && <p className="truncate text-xs text-muted">{subtitle}</p>}
+          {subtitle && <p className={`truncate text-xs text-muted ${ui.id === "monolith" ? "font-tech text-[11px]" : ""}`}>{subtitle}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
       </div>

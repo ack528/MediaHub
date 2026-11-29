@@ -68,11 +68,11 @@ export function Onboarding() {
     <div className="page pt-safe pb-safe">
       <div className="mx-auto flex min-h-full max-w-md flex-col gap-6 px-5 py-10">
         <div className="flex flex-col items-center gap-3 pt-6 text-center">
-          <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-accent text-white shadow-overlay">
+          <div className="grid size-16 place-items-center rounded-[22px] border border-border bg-surface text-accent shadow-overlay">
             <Picture className="size-8" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold">本地浏览</h1>
+            <h1 className="text-2xl font-bold tracking-tight">本地浏览</h1>
             <p className="mt-1 text-sm text-muted">连接到你自己的媒体服务器</p>
           </div>
         </div>

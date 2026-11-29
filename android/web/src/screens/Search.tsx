@@ -1,25 +1,41 @@
-import { SearchField, Spinner, Tabs, toast } from "@heroui/react";
-import { Magnifier } from "@gravity-ui/icons";
-import { useCallback, useEffect, useRef, useState, type Key } from "react";
-import { api, call, errorText, on, query } from "../lib/bridge";
+import { SearchField, Spinner, toast } from "@heroui/react";
+import { ClockArrowRotateLeft, Folder, Magnifier } from "@gravity-ui/icons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, call, errorText, haptic, on, peek, query } from "../lib/bridge";
 import { useShortVideoPreload } from "../lib/preload";
-import { useApp } from "../lib/app";
+import { useApp, useUi } from "../lib/app";
+import { dialogCover, mediaCount } from "../lib/media";
 import { useNav } from "../lib/nav";
-import type { HistoryResp, Item } from "../lib/types";
+import type { Dialog, DialogsResp, HistoryResp, Item } from "../lib/types";
 import { PageHeader } from "../components/PageHeader";
 import { StateView } from "../components/List";
 import { MediaTile } from "../components/Thumb";
 import { adaptiveColumns, useViewportWidth } from "../components/Windowed";
 import { heroArgs } from "../lib/hero";
+import { dialogCache } from "./Folders";
 
 const TYPE_TABS = [["all", "全部", "photo,video,gif"], ["photo", "照片", "photo,gif"], ["video", "视频", "video"]] as const;
+const HIST_KEY = "lb_search_history_v1";
+const FIRST_DIALOGS = "/api/v1/dialogs" + query({ group: "all", sort: "last", limit: 100 });
+
+function loadHistory(): string[] {
+  try {
+    const arr = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
+  } catch { return []; }
+}
+
+function saveHistory(list: string[]) {
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 8))); } catch { /* ignore */ }
+}
 
 /**
- * 按文件名搜索。dialogId 不为空 = 只在这个文件夹里搜:点结果回到文件夹并定位到那一条(长按直接打开);
- * 全局搜索点结果打开查看器，长按在所属文件夹中定位。
+ * 按文件名与文件夹双维度搜索。
+ * 全局搜索同步匹配文件夹名称/路径并持久化最近 8 条搜索词；文件夹内搜索点击直接回跳定位。
  */
 export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dialogTitle?: string }) {
   const { settings: s } = useApp();
+  const ui = useUi();
   const nav = useNav();
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<string>("all");
@@ -28,9 +44,35 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState("");
+  const [history, setHistory] = useState<string[]>(() => loadHistory());
+  const [cachedDialogs, setCachedDialogs] = useState<Dialog[]>(() => [...dialogCache.values()]);
   const gen = useRef(0);
   const types = TYPE_TABS.find((t) => t[0] === tab)![2];
-  const cols = adaptiveColumns(3, useViewportWidth()); // 横屏 / 平板按宽度加列
+  const cols = adaptiveColumns(3, useViewportWidth());
+
+  useEffect(() => {
+    if (dialogId || cachedDialogs.length > 0) return;
+    peek<DialogsResp>(FIRST_DIALOGS).then((r) => {
+      if (r?.dialogs?.length) setCachedDialogs(r.dialogs);
+    }).catch(() => {});
+  }, [dialogId, cachedDialogs.length]);
+
+  const matchedDialogs = useMemo(() => {
+    if (dialogId) return [];
+    const term = q.trim().toLowerCase();
+    if (!term) return [];
+    return cachedDialogs.filter((d) => d.title.toLowerCase().includes(term) || d.pathDisplay.toLowerCase().includes(term)).slice(0, 10);
+  }, [dialogId, q, cachedDialogs]);
+
+  const pushHistory = useCallback((term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setHistory((cur) => {
+      const nextList = [clean, ...cur.filter((x) => x !== clean)].slice(0, 8);
+      saveHistory(nextList);
+      return nextList;
+    });
+  }, []);
 
   const run = useCallback(async (text: string, cursor: string | null) => {
     const my = cursor ? gen.current : ++gen.current;
@@ -42,22 +84,22 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
       setItems((cur) => (cursor ? [...cur, ...r.items] : r.items));
       setNext(r.nextCursor ?? null);
       setSearched(text.trim());
+      if (!cursor && r.items.length > 0) pushHistory(text.trim());
     } catch (e) {
       if (my === gen.current) setError(errorText(e));
     } finally {
       if (my === gen.current) setLoading(false);
     }
-  }, [types, dialogId]);
+  }, [types, dialogId, pushHistory]);
 
-  // 输入停顿 350ms 后搜索;换类型立即重搜
   useEffect(() => {
-    const t = setTimeout(() => run(q, null), 350);
+    const t = setTimeout(() => run(q, null), 320);
     return () => clearTimeout(t);
   }, [q, run]);
 
   const bottom = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  useShortVideoPreload(scroller, items); // 屏幕附近 20 秒以内的短视频预加载,点开直接播
+  useShortVideoPreload(scroller, items);
   useEffect(() => {
     if (!next || !bottom.current) return;
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && !loading) run(searched, next); }, { root: scroller.current, rootMargin: "1200px 0px" });
@@ -69,7 +111,7 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
   st.current = { items, searched, next };
   useEffect(() => on("mediaDeleted", (ids: string[]) => { const gone = new Set(ids); setItems((cur) => cur.filter((x) => !gone.has(x.id))); }), []);
   const open = (it: Item) => {
-    const { items, searched, next } = st.current; // 读最新值:列表里的格子不随每次渲染重建(见 MediaTile 的 memo)
+    const { items, searched, next } = st.current;
     call("viewer.open", {
       items, index: Math.max(0, items.findIndex((x) => x.id === it.id)), ...heroArgs(it.id),
       source: { kind: "search", q: searched, types, dialog: dialogId ?? null, cursor: next },
@@ -78,7 +120,6 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
 
   const pick = (it: Item) => {
     if (!dialogId) return open(it);
-    // 文件夹页在另一个页面(Activity)里:广播给它,再关掉搜索页
     call("app.broadcast", { name: "jumpTo", data: { dialogId, itemId: it.id } }).catch(() => {});
     nav.pop();
   };
@@ -88,30 +129,83 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
     nav.push({ name: "chat", params: { id: it.dialogId, focus: it.id } });
   };
 
+  const mono = ui.id === "monolith";
+
   return (
     <div ref={scroller} className="page">
       <PageHeader title={dialogId ? `在「${dialogTitle ?? "文件夹"}」中搜索` : "搜索"} onBack={nav.pop}>
         <div className="px-4 pb-2">
           <SearchField value={q} onChange={setQ} aria-label="搜索文件名" autoFocus>
-            <SearchField.Group>
+            <SearchField.Group className={mono ? "!rounded-[6px] !border !border-border" : ""}>
               <SearchField.SearchIcon />
-              <SearchField.Input placeholder="按文件名搜索" />
+              <SearchField.Input placeholder={dialogId ? "按文件名搜索" : "搜文件名或文件夹"} />
               <SearchField.ClearButton />
             </SearchField.Group>
           </SearchField>
         </div>
-        <div className="px-4 pb-2">
-          <Tabs selectedKey={tab} onSelectionChange={(k: Key) => setTab(String(k))}>
-          <Tabs.ListContainer>
-            <Tabs.List aria-label="类型">
-              {TYPE_TABS.map(([id, label]) => (
-                <Tabs.Tab key={id} id={id}>{label}<Tabs.Indicator /></Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs.ListContainer>
-        </Tabs>
+        <div className="flex items-center gap-1.5 px-4 pb-2.5">
+          {TYPE_TABS.map(([id, label]) => {
+            const onTab = tab === id;
+            return (
+              <button key={id} type="button" data-press="dim" onClick={() => { haptic("Segment"); setTab(id); }}
+                className={`px-3 py-1 text-xs font-medium transition-colors ${
+                  mono
+                    ? `font-tech rounded-[4px] border uppercase ${onTab ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted"}`
+                    : `rounded-full ${onTab ? "bg-accent text-accent-foreground" : "bg-surface-secondary text-muted"}`
+                }`}>
+                {label}
+              </button>
+            );
+          })}
         </div>
       </PageHeader>
+
+      {matchedDialogs.length > 0 && (
+        <section className="pt-2 pb-1">
+          <p className={`px-4 pb-2 text-xs text-muted ${mono ? "font-tech uppercase tracking-wider" : "font-medium"}`}>
+            匹配的文件夹 ({matchedDialogs.length})
+          </p>
+          <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-4 pb-2">
+            {matchedDialogs.map((d) => {
+              const cover = s.avatarCover ? dialogCover(d) : undefined;
+              return (
+                <button key={d.id} type="button" data-press="card"
+                  onClick={() => nav.push({ name: "chat", params: { id: d.id, title: d.title } })}
+                  className={`flex w-44 shrink-0 items-center gap-2.5 bg-surface p-2 text-left shadow-surface ${mono ? "rounded-[6px] border border-border" : "rounded-2xl"}`}>
+                  <span className={`cover-rim relative grid size-10 shrink-0 place-items-center overflow-hidden bg-default text-muted ${mono ? "rounded-[4px]" : "rounded-xl"}`}>
+                    {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <Folder className="size-4" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold text-foreground">{d.title}</span>
+                    <span className={`block truncate text-[11px] text-muted tabular-nums ${mono ? "font-tech" : ""}`}>{mediaCount(d)} 项</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {!q.trim() && history.length > 0 && (
+        <section className="px-4 pt-3 pb-1">
+          <div className="flex items-center justify-between pb-2">
+            <span className={`flex items-center gap-1.5 text-xs text-muted ${mono ? "font-tech uppercase tracking-wider" : "font-medium"}`}>
+              <ClockArrowRotateLeft className="size-3.5" />最近搜索
+            </span>
+            <button type="button" className="text-xs text-muted active:opacity-60" onClick={() => { setHistory([]); saveHistory([]); }}>
+              清空
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {history.map((term) => (
+              <button key={term} type="button" data-press="dim" onClick={() => setQ(term)}
+                className={`bg-surface px-3 py-1.5 text-xs text-foreground shadow-surface ${mono ? "font-tech rounded-[4px] border border-border" : "rounded-full"}`}>
+                {term}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {items.length === 0 ? (
         <StateView
@@ -119,11 +213,13 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
           error={error}
           onRetry={() => run(q, null)}
           icon={<Magnifier className="size-8" />}
-          empty={searched ? `没有找到「${searched}」` : dialogId ? "输入文件名,点结果回到文件夹里的那一条(长按直接打开)" : "输入文件名的一部分"}
+          empty={searched ? `没有找到「${searched}」` : dialogId ? "输入文件名,点结果回到文件夹里的那一条(长按直接打开)" : "输入文件名或文件夹名的一部分"}
         />
       ) : (
         <div className="pb-safe">
-          <p className="px-4 py-2 text-xs text-muted">{next ? `已显示 ${items.length} 项` : `共 ${items.length} 项`}</p>
+          <p className={`px-4 py-2 text-xs text-muted ${mono ? "font-tech uppercase" : ""}`}>
+            {next ? `已显示 ${items.length} 项` : `共 ${items.length} 项`}
+          </p>
           <div className="grid" style={{ gap: s.gridSpacing, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {items.map((it) => (
               <MediaTile key={it.id} item={it} width={s.gridThumbWidth} showName showDuration={s.showDuration} className="aspect-square"

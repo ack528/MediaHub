@@ -1,23 +1,27 @@
 import { Button, EmptyState, Spinner } from "@heroui/react";
 import { ChevronRight } from "@gravity-ui/icons";
 import type { ReactNode } from "react";
-import { TONE_BADGE, TONE_SOLID, TONE_TEXT, type Tone } from "../lib/tones";
+import { TONE_BADGE, TONE_EDITORIAL, TONE_FRAME, TONE_SOLID, TONE_TEXT, type Tone } from "../lib/tones";
 import { useUi } from "../lib/app";
 
 /**
- * 一组行。四种画法跟着界面风格走(docs/28 §5;样式在 index.css 的 html[data-ui] 规则里,卡片 .lg-card 的每个直接子元素就是一行):
- *  - card(简洁 / 相册):白色大圆角卡片,组标题写在卡片里面的左上角,行之间不画线 —— HeroUI 官方示例的菜单卡片;
- *  - inset(玻璃):iOS 插入式分组,组标题在卡片外,行之间 0.5px 线从文字处开始;
- *  - segmented(Material):Android 16 分段列表,每行一个圆角块、2px 间隙,组标题强调色;
- *  - plain(经典):微信的通栏分组,没有圆角和左右边距。
+ * 一组行。7 种画法跟着界面风格走(docs/29;index.css 的 html[data-ui] 规则):
+ *  - inset(glass):iOS 26 插入式大圆角分组,组标题在卡片外;
+ *  - segmented(material):Android 16 分段列表,每行独立圆角块、2px 间隙,组标题强调色;
+ *  - plain(classic):微信通栏分组,零圆角与左右边距;
+ *  - editorial:暖纸 1px 线框分组 + 衬线标题;
+ *  - bento:悬浮纯白模块卡片;
+ *  - monolith:锐角 1px 刚性边框 + 等宽标题;
+ *  - card(cinema / gallery):大圆角卡片,组标题在卡片内。
  */
 export function ListGroup({ title, footer, children, className = "" }: { title?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string }) {
-  const inside = useUi().list === "card";
+  const list = useUi().list;
+  const inside = list === "card" || list === "bento";
   return (
     <section className={`lg mx-auto w-full max-w-2xl px-4 ${className}`}>
       {title && !inside && <h2 className="lg-title px-4 pb-1.5 text-[13px] text-muted">{title}</h2>}
       <div className="lg-card rounded-3xl bg-surface p-1.5 shadow-surface">
-        {title && inside && <h2 className="px-3 pt-2 pb-1 text-xs text-muted">{title}</h2>}
+        {title && inside && <h2 className="lg-title px-3 pt-2 pb-1 text-xs text-muted">{title}</h2>}
         {children}
       </div>
       {footer && <p className="lg-footer px-4 pt-2 text-xs leading-relaxed text-muted">{footer}</p>}
@@ -25,7 +29,7 @@ export function ListGroup({ title, footer, children, className = "" }: { title?:
   );
 }
 
-/** 列表行:图标 + 标题 / 说明 + 右侧内容;可点的行按下时整行变灰,带右箭头。tone = 图标放进柔和底色的圆里。 */
+/** 列表行:图标 + 标题 / 说明 + 右侧内容 + 右箭头。图标容器跟着当前风格的 iconStyle 走。 */
 export function ListRow({
   icon, tone, title, description, end, onPress, danger, chevron = true, disabled, className = "",
 }: {
@@ -40,16 +44,23 @@ export function ListRow({
   disabled?: boolean;
   className?: string;
 }) {
-  const list = useUi().list;
+  const ui = useUi();
   const t = danger ? "danger" : tone;
+  const iconBox = () => {
+    if (!icon) return null;
+    if (!t) return <span className={`grid size-5 shrink-0 place-items-center self-start pt-0.5 ${danger ? "text-danger" : "text-muted"}`}>{icon}</span>;
+    switch (ui.iconStyle) {
+      case "solid": return <span className={`grid size-[30px] shrink-0 place-items-center rounded-[8px] ${TONE_SOLID[t]}`}>{icon}</span>;
+      case "wire": return <span className={`grid size-6 shrink-0 place-items-center ${TONE_TEXT[t]}`}>{icon}</span>;
+      case "tonal": return <span className={`grid size-10 shrink-0 place-items-center rounded-full ${TONE_BADGE[t]}`}>{icon}</span>;
+      case "editorial": return <span className={`grid size-9 shrink-0 place-items-center rounded-full ${TONE_EDITORIAL[t]}`}>{icon}</span>;
+      case "frame": return <span className={`grid size-8 shrink-0 place-items-center rounded-[4px] ${TONE_FRAME[t]}`}>{icon}</span>;
+      default: return <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${TONE_BADGE[t]}`}>{icon}</span>;
+    }
+  };
   const body = (
     <>
-      {icon && (t
-        // 设置图标:玻璃 = iOS 设置的实色圆角方块 + 白色图形;经典 = 微信「我」页的彩色图形不加底;其余 = 柔和底色的圆
-        ? list === "inset" ? <span className={`grid size-[30px] shrink-0 place-items-center rounded-[8px] ${TONE_SOLID[t]}`}>{icon}</span>
-          : list === "plain" ? <span className={`grid size-6 shrink-0 place-items-center ${TONE_TEXT[t]}`}>{icon}</span>
-          : <span className={`grid shrink-0 place-items-center rounded-full ${list === "segmented" ? "size-10" : "size-9"} ${TONE_BADGE[t]}`}>{icon}</span>
-        : <span className={`grid size-5 shrink-0 place-items-center self-start pt-0.5 ${danger ? "text-danger" : "text-muted"}`}>{icon}</span>)}
+      {iconBox()}
       <span className="min-w-0 flex-1">
         <span className={`block text-sm font-medium ${danger ? "text-danger" : "text-foreground"}`}>{title}</span>
         {description && <span className="mt-0.5 block text-xs leading-relaxed text-muted">{description}</span>}
@@ -59,7 +70,6 @@ export function ListRow({
     </>
   );
   const cls = `flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left ${className}`;
-  // data-icon:分隔线从文字处开始(插入式 / 通栏分组),有图标的行要多缩进一段
   const ic = icon && t ? "" : undefined;
   if (!onPress) return <div className={cls} data-icon={ic}>{body}</div>;
   return (
@@ -69,12 +79,10 @@ export function ListRow({
   );
 }
 
-/** 卡片里的分隔(两组操作之间,例如「危险操作」前)。 */
 export function ListDivider() {
   return <div className="lg-divider mx-3 my-1 h-px bg-separator" />;
 }
 
-/** 加载中 / 出错 / 空:用 HeroUI 的 EmptyState 统一样式。 */
 export function StateView({
   loading, error, empty, onRetry, icon, className = "",
 }: {

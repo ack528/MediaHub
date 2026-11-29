@@ -3,7 +3,7 @@ import { ArrowUpArrowDown, Bookmark, Calendar as CalendarIcon, ClockArrowRotateL
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Key } from "react";
 import { api, BridgeError, call, errorText, haptic, on, peek, query } from "../lib/bridge";
 import { useShortVideoPreload } from "../lib/preload";
-import { useApp } from "../lib/app";
+import { useApp, useUi } from "../lib/app";
 import { aspectOf, dayKey, dayLabel, formatDuration, formatShortTime, mediaCount, stripExt } from "../lib/media";
 import { heroArgs, prewarmThumb, runWhenCalm } from "../lib/hero";
 import { useBackHandler, useNav } from "../lib/nav";
@@ -39,6 +39,7 @@ function historyPath(id: string, o: Pick<Opts, "sort" | "asc" | "types">, extra:
 /** 一个文件夹里的图片和视频:三种视图共用同一个排序方向,打开时回到上次的位置(和服务器同步)。 */
 export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: string; focus?: string }) {
   const { settings: s, session, boot, caps } = useApp();
+  const ui = useUi();
   const nav = useNav();
   const [dialog, setDialog] = useState<Dialog | null>(() => dialogCache.get(id) ?? null);
   const dialogRef = useRef(dialog);
@@ -518,6 +519,16 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
             </>
           )}
         />
+        {!selecting && (
+          <ChatQuickBar
+            uiId={ui.id}
+            opts={opts}
+            counts={counts}
+            onFilter={(nextTypes) => { haptic("Segment"); change({ types: nextTypes }); }}
+            onMode={(m) => { haptic("Segment"); change({ mode: m }); }}
+            onFlipDir={() => { haptic("Tick"); change({ asc: !opts.asc }); }}
+          />
+        )}
       </div>
 
       {status === "loading" && items.length === 0 ? (
@@ -551,7 +562,7 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
       {status === "ready" && range && total >= 100 && <DateScrubber scroller={scroller} top={topTime} range={range} onJump={jumpToDate} />}
 
       {status === "loading" && items.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat)+64px)] z-30 flex justify-center">
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat)+106px)] z-30 flex justify-center">
           <Chip variant="secondary" className="shadow-overlay"><Spinner size="sm" />加载中</Chip>
         </div>
       )}
@@ -680,7 +691,7 @@ function FeedCard({ item, width, onOpen }: { item: Item; width: number; onOpen: 
   const ratio = Math.min(2, Math.max(0.5, aspectOf(item)));
   return (
     <button type="button" data-item={item.id} onClick={onOpen} onPointerDown={(e) => prewarmThumb(item, e.currentTarget)} data-press="card" className="block w-full text-left">
-      <div data-hero className="relative overflow-hidden rounded-xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }}>
+      <div data-hero className="feed-card-box cover-rim relative overflow-hidden rounded-xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }}>
         <Thumb item={item} width={width} className="absolute inset-0" />
         <SelectMark id={item.id} />
         <span className="pointer-events-none absolute right-1 bottom-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] leading-none text-white tabular-nums">
@@ -732,7 +743,7 @@ function TimelineBubble({ item, width, widthPct, onOpen }: { item: Item; width: 
   const press = useLongPress(onOpen);
   return (
     <div data-item={item.id} style={{ width: `${widthPct}%` }}>
-      <button type="button" data-hero data-press="dim" className="relative block w-full overflow-hidden rounded-2xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }} {...press}
+      <button type="button" data-hero data-press="dim" className="timeline-bubble-box cover-rim relative block w-full overflow-hidden rounded-2xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }} {...press}
         onPointerDown={(e) => { press.onPointerDown(e); prewarmThumb(item, e.currentTarget); }}>
         <Thumb item={item} width={width} className="absolute inset-0" />
         <SelectMark id={item.id} />
@@ -831,6 +842,66 @@ function OptionsSheet({
         </Sheet.Content>
       </Sheet.Backdrop>
     </Sheet>
+  );
+}
+
+function ChatQuickBar({
+  uiId, opts, counts, onFilter, onMode, onFlipDir,
+}: {
+  uiId: string;
+  opts: Opts;
+  counts?: Dialog["counts"];
+  onFilter: (types: string[]) => void;
+  onMode: (mode: Mode) => void;
+  onFlipDir: () => void;
+}) {
+  const mono = uiId === "monolith";
+  const allOn = opts.types.length === 3;
+  const chips: { key: string; label: string; types: string[]; show: boolean }[] = [
+    { key: "all", label: "全部", types: ["photo", "video", "gif"], show: true },
+    { key: "photo", label: "照片", types: ["photo"], show: !counts || counts.photo > 0 || (opts.types.length === 1 && opts.types[0] === "photo") },
+    { key: "video", label: "视频", types: ["video"], show: !counts || counts.video > 0 || (opts.types.length === 1 && opts.types[0] === "video") },
+    { key: "gif", label: "动图", types: ["gif"], show: !counts || counts.gif > 0 || (opts.types.length === 1 && opts.types[0] === "gif") },
+  ];
+  const isChipOn = (c: (typeof chips)[number]) => c.key === "all" ? allOn : opts.types.length === 1 && opts.types[0] === c.key;
+
+  return (
+    <div className={`chat-quickbar flex h-10 items-center gap-2 bg-background px-3 ${mono ? "border-b border-border" : "shadow-[inset_0_-0.5px_0_var(--separator)]"}`}>
+      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+        {chips.filter((c) => c.show).map((c) => {
+          const on = isChipOn(c);
+          return (
+            <button key={c.key} type="button" data-press="dim" onClick={() => onFilter(on && c.key !== "all" ? ["photo", "video", "gif"] : c.types)}
+              className={`shrink-0 px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                mono
+                  ? `font-tech rounded-[4px] border uppercase ${on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted"}`
+                  : `rounded-full ${on ? "bg-accent text-accent-foreground" : "bg-surface text-muted shadow-surface"}`
+              }`}>
+              {c.label}
+            </button>
+          );
+        })}
+      </div>
+      <div className={`flex shrink-0 items-center p-0.5 ${mono ? "rounded-[4px] border border-border bg-surface" : "rounded-full bg-default"}`}>
+        {MODES.map((m) => {
+          const on = opts.mode === m.id;
+          return (
+            <button key={m.id} type="button" aria-label={m.label} onClick={() => !on && onMode(m.id)}
+              className={`grid size-6 place-items-center transition-colors ${
+                mono ? "rounded-[3px]" : "rounded-full"
+              } ${on ? "bg-segment text-foreground shadow-sm" : "text-muted"}`}>
+              <m.icon className="size-3.5" />
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" aria-label="切换排序方向" data-press="dim" onClick={onFlipDir}
+        className={`grid size-7 shrink-0 place-items-center transition-colors ${
+          mono ? "rounded-[4px] border border-border bg-surface text-foreground" : "rounded-full bg-surface text-muted shadow-surface"
+        }`}>
+        <ArrowUpArrowDown className={`size-3.5 transition-transform ${opts.asc ? "" : "rotate-180"}`} />
+      </button>
+    </div>
   );
 }
 

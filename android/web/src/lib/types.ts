@@ -132,9 +132,9 @@ export type Settings = Record<string, unknown> & {
   cacheLimitMb?: number;
   /** 底部导航的玻璃效果:on(折射)/ frosted(只要毛玻璃)/ off(半透明底色) */
   glass?: string;
-  /** 界面风格(lib/theme.ts 的 UI_STYLES):clean / glass / material / classic / gallery */
+  /** 界面风格(lib/theme.ts 的 UI_STYLES):glass / material / classic / cinema / editorial / bento / monolith / gallery */
   uiStyle?: string;
-  /** 主题配色:blue / green / sky / pink / red / orange / purple / mono / dynamic(壁纸取色)/ custom */
+  /** 主题配色:blue / green / sky / pink / red / orange / amber / teal / indigo / purple / terracotta / mono / dynamic / custom */
   palette?: string;
   /** 自定义配色的色相(0–360) */
   customHue?: number;

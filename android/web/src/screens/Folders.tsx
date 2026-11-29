@@ -18,10 +18,10 @@ import { TAB_BAR_SPACE } from "./Home";
 
 const FIRST = "/api/v1/dialogs" + query({ group: "all", sort: "last", limit: 100 });
 
-/** 文件夹在列表上的顺序(聊天页里不再使用,但搜索 / 随机按盘符过滤要用)。 */
 export let dialogCache: Map<string, Dialog> = new Map();
 
-/** 文件夹列表:一个母文件夹 = 一行。顶部标签按盘符过滤(全部 / C: / D: …),"全部"页最上面是「继续浏览」。 */
+type QuickFilter = "all" | "fresh" | "video";
+
 export function FoldersScreen() {
   const { settings, session } = useApp();
   const ui = useUi();
@@ -32,13 +32,13 @@ export function FoldersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState<Record<string, string>>({});
   const [label, setLabel] = useState<string>("all");
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
   const gen = useRef(0);
 
   const load = useCallback(async () => {
     const my = ++gen.current;
     setLoading(true); setError(null);
     try {
-      // 先显示上次缓存的列表,再按页取最新的(每到一页就更新)
       const cached = await peek<DialogsResp>(FIRST).catch(() => null);
       if (cached && my === gen.current) setAll((cur) => (cur.length ? cur : cached.dialogs));
       const acc: Dialog[] = [];
@@ -60,7 +60,6 @@ export function FoldersScreen() {
 
   useEffect(() => { load(); }, [load, session.activeId]);
   const status = useServerStatus(session.local, active, session.activeId);
-  // 回到这一页(从文件夹里返回)时刷新"最近浏览"和"继续浏览"
   const [views, setViews] = useState<RecentView[]>([]);
   useEffect(() => {
     if (!active) return;
@@ -71,9 +70,27 @@ export function FoldersScreen() {
   const labels = useMemo(() => [...new Set(all.map(rootLabel))].filter(Boolean).sort(), [all]);
   useEffect(() => { if (label !== "all" && !labels.includes(label)) setLabel("all"); }, [labels, label]);
 
+  const viewOf = useMemo(() => new Map(views.map((r) => [r.dialogId, r.view])), [views]);
+  const freshCount = useMemo(() => {
+    let c = 0;
+    for (const d of all) {
+      const v = viewOf.get(d.id);
+      if (v?.seenTotal && mediaCount(d) > v.seenTotal) c++;
+    }
+    return c;
+  }, [all, viewOf]);
+
+  const stats = useMemo(() => {
+    let photos = 0, videos = 0;
+    for (const d of all) { photos += (d.counts?.photo ?? 0) + (d.counts?.gif ?? 0); videos += d.counts?.video ?? 0; }
+    return { folders: all.length, photos, videos, total: photos + videos };
+  }, [all]);
+
   const shown = useMemo(() => {
     let list = label === "all" ? all : all.filter((d) => rootLabel(d) === label);
     if (settings.dialogMinCount > 0) list = list.filter((d) => mediaCount(d) >= settings.dialogMinCount);
+    if (quickFilter === "fresh") list = list.filter((d) => { const v = viewOf.get(d.id); return !!(v?.seenTotal && mediaCount(d) > v.seenTotal); });
+    else if (quickFilter === "video") list = list.filter((d) => (d.counts?.video ?? 0) > 0);
     const cmp = (a: string, b: string) => a.localeCompare(b, "zh-CN", { numeric: true, sensitivity: "base" });
     switch (settings.dialogSort) {
       case "name": return [...list].sort((a, b) => cmp(a.title, b.title));
@@ -81,12 +98,11 @@ export function FoldersScreen() {
       case "count": return [...list].sort((a, b) => mediaCount(b) - mediaCount(a));
       default: return list;
     }
-  }, [all, label, settings.dialogMinCount, settings.dialogSort]);
+  }, [all, label, settings.dialogMinCount, settings.dialogSort, quickFilter, viewOf]);
 
   const chunks = useChunks(shown, 40);
   const roots = label === "all" ? null : [...new Set(all.filter((d) => rootLabel(d) === label).map((d) => d.rootId))].join(",");
 
-  // 左右滑动切换盘符(左滑下一个、右滑上一个):整页都能滑(顶部的标签条除外),明显是横向的滑动才算,不影响上下滚动
   const pageRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const order = useMemo(() => ["all", ...labels], [labels]);
@@ -94,15 +110,7 @@ export function FoldersScreen() {
   orderRef.current = order;
   const labelRef = useRef(label);
   labelRef.current = label;
-  /*
-   * 手势:
-   *  - 页面声明 touch-action: pan-y,浏览器只接管上下滚动,横向的手指移动完整交给这里;
-   *  - 移动 8px 内判定方向:横向比纵向大 10% 就是横滑;判成横向后列表跟手移动(带阻尼,只改 transform,不改透明度、不重绘整页),判成纵向就不再管;
-   *  - 抬手:横向超过 max(40px, 屏宽 10%),或者轻快一甩(超过 16px 且速度 > 0.25 px/ms)就切换;不够就弹回;
-   *  - 切换是两段连续的动画:旧列表顺着手指的方向从手指位置滑出并淡出(110ms),换成新盘符的列表后,新列表从另一侧滑入(230ms),
-   *    换内容那一下发生在完全透明的时候,看不到卡顿;
-   *  - 已经是第一个 / 最后一个盘符:跟手的阻尼更大,抬手弹回并轻震提示。
-   */
+
   useEffect(() => {
     const page = pageRef.current, el = listRef.current;
     if (!page || !el) return;
@@ -110,7 +118,6 @@ export function FoldersScreen() {
     let samples: { x: number; t: number }[] = [];
     const ease = "cubic-bezier(0.05, 0.7, 0.1, 1)";
     const target = (d: number) => { const o = orderRef.current, j = o.indexOf(labelRef.current) + (d < 0 ? 1 : -1); return o.length >= 2 && j >= 0 && j < o.length ? o[j] : null; };
-    // 收尾动画的时长跟着手势走(Telegram 的做法:动画是手势的延续):离终点越近、甩得越快就越短
     const settle = (from: number) => {
       el.style.transform = ""; el.style.willChange = "";
       if (from) el.animate([{ transform: `translateX(${from}px)` }, { transform: "none" }], { duration: Math.round(Math.min(320, Math.max(150, 120 + Math.abs(from) * 1.2))), easing: ease });
@@ -154,25 +161,25 @@ export function FoldersScreen() {
       if (axis !== "x") return;
       samples.push({ x: t.clientX, t: e.timeStamp });
       if (samples.length > 6) samples.shift();
-      el.style.transform = `translate3d(${dx * (target(dx) ? 0.5 : 0.18)}px,0,0)`; // 跟手:有下一个盘符时阻尼 0.5,到头了阻尼更大
+      el.style.transform = `translate3d(${dx * (target(dx) ? 0.5 : 0.18)}px,0,0)`;
     };
     const end = () => {
       if (!track) return;
       track = false;
       if (axis !== "x") return;
       const last = samples[samples.length - 1], first = samples[0];
-      const v = last && first && last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0; // px/ms
+      const v = last && first && last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
       const next = target(dx);
-      const shown = dx * (next ? 0.5 : 0.18);
+      const shownDx = dx * (next ? 0.5 : 0.18);
       const far = Math.abs(dx) > Math.max(40, (el.clientWidth || 360) * 0.1);
       const go = far || (Math.abs(dx) > 16 && Math.abs(v) > 0.25 && Math.sign(v) === Math.sign(dx));
       if (!go || !next) {
-        if (go && !next) haptic("Reject"); // 已经是第一个 / 最后一个
-        settle(shown);
+        if (go && !next) haptic("Reject");
+        settle(shownDx);
         return;
       }
       haptic("Tick");
-      commit(next, shown, dx < 0 ? -1 : 1, Math.abs(v));
+      commit(next, shownDx, dx < 0 ? -1 : 1, Math.abs(v));
     };
     const cancel = () => { if (track && axis === "x") settle(dx * 0.5); track = false; };
     page.addEventListener("touchstart", start, { passive: true });
@@ -185,10 +192,9 @@ export function FoldersScreen() {
     };
   }, []);
 
-  // ---- 顶栏:大标题跟着内容滚走,滚过之后顶栏里出现小标题和一条细线(iOS / Google 相册的做法)。
-  // 用 IntersectionObserver 直接改 DOM 属性,不触发整页重渲染。
   const headerRef = useRef<HTMLElement>(null);
   const bigTitle = useRef<HTMLDivElement>(null);
+  const hasBigTitle = ui.homeHeader !== "search" && ui.homeHeader !== "center";
   useEffect(() => {
     const page = pageRef.current, t = bigTitle.current, h = headerRef.current;
     if (!page || !t || !h) return;
@@ -198,7 +204,6 @@ export function FoldersScreen() {
     return () => io.disconnect();
   }, [ui.homeHeader]);
 
-  // ---- 下拉刷新(代替以前顶栏的刷新按钮)
   const pull = usePullToRefresh(pageRef, async () => {
     await Promise.all([load(), call<RecentView[]>("view.recentList").then(setViews).catch(() => {})]);
   });
@@ -207,7 +212,6 @@ export function FoldersScreen() {
   const [sortOpen, setSortOpen] = useState(false);
   useBackHandler(sortOpen, () => setSortOpen(false));
   const dialogsById = useMemo(() => new Map(all.map((d) => [d.id, d])), [all]);
-  const viewOf = useMemo(() => new Map(views.map((r) => [r.dialogId, r.view])), [views]);
   const tabs = useMemo(() => [{ id: "all", label: "全部" }, ...labels.map((l) => ({ id: l, label: l }))], [labels]);
   const offline = !session.local && status === "offline";
   const openSearch = () => nav.push({ name: "search" });
@@ -223,11 +227,14 @@ export function FoldersScreen() {
   );
   const offlineTag = offline && <span className="ml-1.5 text-xs font-medium text-danger">离线</span>;
   const openDialog = (d: Dialog) => nav.push({ name: "chat", params: { id: d.id, title: d.title } });
+  const showDriveBadge = label === "all" && labels.length > 1;
+  const hasQuickFilter = freshCount > 0 || quickFilter !== "all";
 
   return (
     <div ref={pageRef} className="page bg-list" style={{ paddingBottom: TAB_BAR_SPACE, touchAction: "pan-y" }}>
+      {ui.id === "cinema" && <div aria-hidden className="cinema-ambient pointer-events-none fixed inset-x-0 top-0 z-0 h-72" />}
+
       {ui.homeHeader === "search" ? (
-        // Material(Google 相册 / Gmail / Drive):顶部一条全圆角搜索框代替标题,右边随机 / 排序
         <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
           <div className="hdr flex items-center px-3">
             <div className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-default pr-1">
@@ -241,7 +248,6 @@ export function FoldersScreen() {
           </div>
         </header>
       ) : ui.homeHeader === "center" ? (
-        // 经典(微信):灰底顶栏,标题居中;下面一条搜索框
         <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-background pt-safe">
           <div className="hdr grid grid-cols-[1fr_auto_1fr] items-center px-2">
             <span className="flex">{shuffleBtn}</span>
@@ -252,7 +258,9 @@ export function FoldersScreen() {
       ) : (
         <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
           <div className="hdr flex items-center gap-1 px-2">
-            <p className="home-bar-title min-w-0 flex-1 truncate px-3 text-[17px] font-semibold text-foreground">本地浏览{offlineTag}</p>
+            <p className={`home-bar-title min-w-0 flex-1 truncate px-3 text-[17px] font-semibold text-foreground ${ui.id === "editorial" ? "font-display" : ui.id === "monolith" ? "font-tech text-sm uppercase tracking-wider" : ""}`}>
+              {ui.id === "monolith" ? "LOCALBROWSE" : "本地浏览"}{offlineTag}
+            </p>
             {shuffleBtn}{sortBtn}
             <Button isIconOnly variant="ghost" aria-label="搜索" onPress={openSearch}>
               <Magnifier className="size-5" />
@@ -261,21 +269,59 @@ export function FoldersScreen() {
         </header>
       )}
 
-      {ui.homeHeader === "large" && (
-        <div ref={bigTitle} className="home-big-title px-4 pt-0.5 pb-2">
-          <h1 className="home-big-title-text text-[28px] leading-9 font-semibold tracking-tight text-foreground">本地浏览</h1>
-          {/* 只在异常时出现:正常在线什么都不显示(微信、Telegram 的做法) */}
+      {hasBigTitle && (
+        <div ref={bigTitle} className={`home-big-title relative z-10 px-4 pt-0.5 pb-2 ${ui.id === "editorial" ? "border-b border-separator pb-3" : ""}`}>
+          {ui.id === "editorial" ? (
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <p className="text-[11px] tracking-[0.14em] text-muted uppercase">PERSONAL ARCHIVE</p>
+                <h1 className="home-big-title-text font-display text-[30px] leading-9 font-bold tracking-tight text-foreground">本地浏览</h1>
+              </div>
+              {stats.folders > 0 && <span className="pb-1 text-xs text-muted tabular-nums">{stats.folders} 卷 · {stats.total.toLocaleString()} 项</span>}
+            </div>
+          ) : ui.id === "monolith" ? (
+            <div className="dot-grid -mx-4 px-4 pt-1 pb-2.5 border-b border-border">
+              <div className="flex items-baseline justify-between gap-2">
+                <h1 className="home-big-title-text text-[26px] leading-8 font-bold tracking-tight text-foreground">LOCALBROWSE</h1>
+                {stats.folders > 0 && <span className="font-tech text-[11px] text-accent tabular-nums">{stats.folders} DIRS · {stats.total.toLocaleString()}</span>}
+              </div>
+            </div>
+          ) : (
+            <h1 className="home-big-title-text text-[28px] leading-9 font-semibold tracking-tight text-foreground">本地浏览</h1>
+          )}
           {offline && (
-            <p className="flex items-center gap-1.5 pt-0.5 text-[13px] text-danger">
+            <p className="flex items-center gap-1.5 pt-1 text-[13px] text-danger">
               <span className="size-1.5 rounded-full bg-danger" />连接不到服务器,显示的是上次的内容
             </p>
           )}
         </div>
       )}
+
       {ui.homeHeader === "center" && (
         <div className="bg-background px-2 pb-2">
           <button type="button" data-press="dim" onClick={openSearch} className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-surface text-[15px] text-muted">
             <Magnifier className="size-4" />搜索
+          </button>
+        </div>
+      )}
+
+      {/* 轻盈便当(Bento)顶部媒体库三联统计瓷砖:点击可直接按「有更新」或「含视频」筛选 */}
+      {ui.id === "bento" && stats.folders > 0 && (
+        <div className="relative z-10 mx-auto grid w-full max-w-5xl grid-cols-3 gap-2 px-4 pt-1 pb-2">
+          <button type="button" data-press="card" onClick={() => { haptic("Tick"); setQuickFilter("all"); }}
+            className="rounded-[16px] bg-surface p-3 text-left shadow-surface transition-all">
+            <span className="block text-[11px] text-muted">全部目录</span>
+            <span className="mt-1 block text-lg font-bold text-foreground tabular-nums">{stats.folders}</span>
+          </button>
+          <button type="button" data-press="card" onClick={() => { haptic("Tick"); setQuickFilter(quickFilter === "fresh" ? "all" : "fresh"); }}
+            className={`rounded-[16px] bg-surface p-3 text-left shadow-surface transition-all ${quickFilter === "fresh" ? "ring-2 ring-accent" : ""}`}>
+            <span className="block text-[11px] text-muted">有更新</span>
+            <span className="mt-1 block text-lg font-bold text-accent tabular-nums">{freshCount}</span>
+          </button>
+          <button type="button" data-press="card" onClick={() => { haptic("Tick"); setQuickFilter(quickFilter === "video" ? "all" : "video"); }}
+            className={`rounded-[16px] bg-surface p-3 text-left shadow-surface transition-all ${quickFilter === "video" ? "ring-2 ring-accent" : ""}`}>
+            <span className="block text-[11px] text-muted">含视频</span>
+            <span className="mt-1 block text-lg font-bold text-foreground tabular-nums">{stats.videos.toLocaleString()}</span>
           </button>
         </div>
       )}
@@ -287,28 +333,53 @@ export function FoldersScreen() {
       )}
       <PullIndicator refEl={pull} />
 
-      <div ref={listRef} className="mx-auto flex min-h-[60vh] w-full max-w-5xl flex-col pt-2">
-        {label === "all" && <ContinueStrip items={views} dialogs={dialogsById} onOpen={openDialog} />}
+      <div ref={listRef} className="relative z-10 mx-auto flex min-h-[60vh] w-full max-w-5xl flex-col pt-2">
+        {label === "all" && quickFilter === "all" && <ContinueStrip items={views} dialogs={dialogsById} onOpen={openDialog} />}
+
+        {/* 快捷筛选条(非经典 / 非Bento时提供轻量过滤,有更新或已选筛选才出现) */}
+        {hasQuickFilter && ui.id !== "classic" && ui.id !== "bento" && (
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2">
+            {([["all", "全部"], ...(freshCount > 0 ? [["fresh", `有更新 ${freshCount}`]] : []), ["video", "含视频"]] as [QuickFilter, string][]).map(([k, text]) => {
+              const on = quickFilter === k;
+              return (
+                <button key={k} type="button" data-press="dim" onClick={() => { haptic("Segment"); setQuickFilter(k); }}
+                  className={`shrink-0 px-3 py-1 text-xs font-medium transition-colors ${
+                    ui.id === "monolith"
+                      ? `font-tech rounded-[4px] border uppercase ${on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted"}`
+                      : `rounded-full ${on ? "bg-accent text-accent-foreground" : "bg-surface text-muted shadow-surface"}`
+                  }`}>
+                  {text}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {shown.length === 0 ? (
-          loading && !error ? ((skeletonShown.current = true) && <RowsSkeleton />) : <StateView error={error} empty="没有可显示的文件夹" onRetry={load} />
+          loading && !error ? ((skeletonShown.current = true) && <RowsSkeleton />)
+            : <StateView error={error} empty={quickFilter !== "all" ? "当前筛选下没有文件夹" : "没有可显示的文件夹"} onRetry={quickFilter !== "all" ? () => setQuickFilter("all") : load} />
         ) : (
-          // 骨架屏之后才出现的列表淡入;缓存命中直接显示的不淡入
           <div className={skeletonShown.current ? "fade-in-150" : ""}>
-            {label === "all" && views.some((r) => r.view.itemId && dialogsById.has(r.dialogId)) && <h2 className="folder-heading px-4 pt-1 pb-1 text-[13px] font-medium text-muted">全部文件夹</h2>}
+            {label === "all" && quickFilter === "all" && views.some((r) => r.view.itemId && dialogsById.has(r.dialogId)) && (
+              <h2 className={`folder-heading px-4 pt-1 pb-1.5 ${ui.id === "monolith" ? "font-tech text-[11px] tracking-widest uppercase text-muted" : ui.id === "editorial" ? "font-display text-[13px] text-muted" : "text-[13px] font-medium text-muted"}`}>
+                {ui.id === "cinema" ? "全部片库" : ui.id === "monolith" ? "DIRECTORIES" : "全部文件夹"}
+              </h2>
+            )}
             {ui.grid ? (
-              // 封面网格(相册风格 / 首页布局选了封面网格):一刻相册的相册宫格、Google 相册的收藏
-              <div className="flex flex-col gap-[18px] px-4 pt-1 pb-2">
+              <div className="flex flex-col gap-[16px] px-4 pt-1 pb-2">
                 {chunks.map((c) => {
                   const part = shown.slice(c.start, c.end);
                   return (
-                    <Chunk key={c.key} ids={part.map((d) => d.id)} className="grid grid-cols-2 gap-x-3 gap-y-[18px] sm:grid-cols-3 lg:grid-cols-4">
-                      {part.map((d) => <FolderCard key={d.id} d={d} view={viewOf.get(d.id)} recent={recent[d.id]} onOpen={() => openDialog(d)} />)}
+                    <Chunk key={c.key} ids={part.map((d) => d.id)} className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+                      {part.map((d) => (
+                        <FolderCard key={d.id} d={d} mode={ui.home === "list" ? "grid" : ui.home} driveBadge={showDriveBadge ? rootLabel(d) : undefined}
+                          view={viewOf.get(d.id)} recent={recent[d.id]} onOpen={() => openDialog(d)} />
+                      ))}
                     </Chunk>
                   );
                 })}
               </div>
             ) : (
-              // 列表:简洁 / 经典是通栏行;玻璃放进一张插入式分组卡片;Material 每行一个圆角块(index.css 的 .folder-list)
               <div className="folder-list">
                 {chunks.map((c, ci) => {
                   const part = shown.slice(c.start, c.end);
@@ -316,6 +387,7 @@ export function FoldersScreen() {
                     <Chunk key={c.key} ids={part.map((d) => d.id)} className="folder-chunk grid grid-cols-[minmax(0,1fr)] md:grid-cols-[repeat(2,minmax(0,1fr))] md:gap-x-4">
                       {part.map((d, i) => (
                         <DialogRow key={d.id} d={d} first={ci === 0 && i === 0} last={ci === chunks.length - 1 && i === part.length - 1}
+                          driveBadge={showDriveBadge ? rootLabel(d) : undefined}
                           view={viewOf.get(d.id)} recent={recent[d.id]} onOpen={() => openDialog(d)} />
                       ))}
                     </Chunk>
@@ -334,17 +406,12 @@ export function FoldersScreen() {
 
 type Status = "checking" | "online" | "offline";
 
-/**
- * 服务器真实的连接状态:进入页面时、每 20 秒(页面在前台时)请求一次 /api/v1/server/info。
- * 走和其它请求一样的线路(内网直连 / 原地址、证书指纹、令牌),请求成功 = 在线,连不上 / 超时 = 离线。
- */
 function useServerStatus(local: boolean, active: boolean, activeId: string): Status {
   const [status, setStatus] = useState<Status>("checking");
   useEffect(() => { setStatus("checking"); }, [activeId]);
   useEffect(() => {
     if (local || !active) return;
     let alive = true;
-    // 服务器回了 HTTP 错误(比如 401)也说明连得上;只有连不上 / 超时才算离线
     const check = () => api("/api/v1/server/info")
       .then(() => alive && setStatus("online"))
       .catch((e: unknown) => alive && setStatus((e as { http?: number })?.http ? "online" : "offline"));
@@ -355,21 +422,17 @@ function useServerStatus(local: boolean, active: boolean, activeId: string): Sta
   return status;
 }
 
-/** "243 张照片 · 17 个视频":没有浏览记录时的第二行(以前是一屏重复的「暂无浏览记录」)。 */
 function composition(d: Dialog): string {
   const c = d.counts;
   const parts = [c?.photo && `${c.photo.toLocaleString()} 张照片`, c?.video && `${c.video.toLocaleString()} 个视频`, c?.gif && `${c.gif.toLocaleString()} 个动图`].filter(Boolean);
   return parts.length ? parts.join(" · ") : `${mediaCount(d).toLocaleString()} 项`;
 }
 
-/**
- * 一个文件夹 = 一行(对齐 Telegram 会话行 / Material 双行列表 72dp):
- * 52px 封面(最新一张照片,圆角 10px;没有封面时中性灰底 + 文件夹图标,不再用彩色渐变)、名称、右上时间;
- * 第二行:看过的显示"看到 xxx",没看过的显示照片 / 视频数量;右下:上次离开之后新增了几项才显示强调色角标(像未读数),
- * 看过但没有新增的显示灰色总数。分隔线 0.5px,从文字处开始,第一行不画。
- */
-function DialogRow({ d, view, recent, first, last, onOpen }: { d: Dialog; view?: DialogView; recent?: string; first: boolean; last: boolean; onOpen: () => void }) {
+function DialogRow({ d, view, recent, first, last, driveBadge, onOpen }: {
+  d: Dialog; view?: DialogView; recent?: string; first: boolean; last: boolean; driveBadge?: string; onOpen: () => void;
+}) {
   const { settings } = useApp();
+  const ui = useUi();
   const cover = settings.avatarCover ? dialogCover(d) : undefined;
   const [broken, setBroken] = useState(false);
   const seen = view?.itemName || recent;
@@ -378,64 +441,147 @@ function DialogRow({ d, view, recent, first, last, onOpen }: { d: Dialog; view?:
   const sub = settings.dialogSubtitle === "path" ? d.pathDisplay
     : settings.dialogSubtitle === "none" ? null
     : seen ? `看到 ${seen}` : composition(d);
+  const mono = ui.id === "monolith";
+
   return (
     <button type="button" onClick={onOpen} data-press="row" data-first={first || undefined} data-last={last || undefined} className="folder-row flex w-full min-w-0 items-center gap-3 pl-4 text-left">
-      <span className="folder-cover relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-default text-muted">
+      <span className="folder-cover cover-rim relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-default text-muted">
         {cover && !broken
           ? <img src={cover} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />
           : FolderIcon(false)}
       </span>
       <span className={`folder-body flex min-h-[72px] min-w-0 flex-1 flex-col justify-center gap-0.5 pr-4 ${first ? "" : "hairline-t"}`}>
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-base font-medium text-foreground">{d.title}</span>
-          <span className="shrink-0 text-xs text-muted tabular-nums">{formatShortTime(d.last?.takenAt)}</span>
+          <span className="folder-title min-w-0 flex-1 truncate text-base font-medium text-foreground">{d.title}</span>
+          {driveBadge && <span className={`shrink-0 px-1.5 py-0.5 text-[10px] leading-none text-muted ${mono ? "font-tech border border-border rounded-[3px]" : "rounded bg-default"}`}>{driveBadge}</span>}
+          <span className={`folder-meta shrink-0 text-xs text-muted tabular-nums ${mono ? "font-tech" : ""}`}>{formatShortTime(d.last?.takenAt)}</span>
         </span>
         <span className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm text-muted">{sub}</span>
+          <span className={`min-w-0 flex-1 truncate text-sm text-muted ${mono ? "font-tech text-[11px]" : ""}`}>{sub}</span>
           {fresh > 0
-            ? <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums" aria-label={`新增 ${fresh} 项`}>{fresh > 999 ? "999+" : fresh}</span>
-            : seen && <span className="shrink-0 text-xs text-muted tabular-nums">{total.toLocaleString()}</span>}
+            ? <span className={`grid h-5 min-w-5 shrink-0 place-items-center bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums ${mono ? "font-tech rounded-[3px]" : "rounded-full"}`} aria-label={`新增 ${fresh} 项`}>{fresh > 999 ? "999+" : fresh}</span>
+            : seen && <span className={`folder-meta shrink-0 text-xs text-muted tabular-nums ${mono ? "font-tech" : ""}`}>{total.toLocaleString()}</span>}
         </span>
       </span>
     </button>
   );
 }
 
-/**
- * 封面网格里的一个文件夹(相册风格):方形大封面(圆角 16px,最新一张,480px 宽的缩略图)、下面名称 + 第二行;
- * 上次离开之后有新增时封面右上角强调色角标。参考一刻相册的设备相册宫格、Google 相册的收藏、Infuse / Plex 的海报墙。
- */
-function FolderCard({ d, view, recent, onOpen }: { d: Dialog; view?: DialogView; recent?: string; onOpen: () => void }) {
+function FolderCard({ d, mode, driveBadge, view, recent, onOpen }: {
+  d: Dialog; mode: "grid" | "poster" | "bento" | "gallery"; driveBadge?: string; view?: DialogView; recent?: string; onOpen: () => void;
+}) {
   const { settings } = useApp();
+  const ui = useUi();
   const cover = settings.avatarCover ? dialogCover(d, 480) : undefined;
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const seen = view?.itemName || recent;
   const total = mediaCount(d);
   const fresh = view?.seenTotal && total > view.seenTotal ? total - view.seenTotal : 0;
+
+  if (mode === "poster") {
+    return (
+      <button type="button" onClick={onOpen} data-press="card"
+        className="folder-card cover-rim relative block aspect-[3/4] min-w-0 overflow-hidden rounded-[18px] bg-surface-tertiary text-left shadow-overlay">
+        {cover && !broken
+          ? <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
+              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />
+          : <span className="absolute inset-0 grid place-items-center text-muted"><span className="block size-10">{FolderIcon(false)}</span></span>}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/88 via-black/25 to-black/10" />
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1">
+          {driveBadge && <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">{driveBadge}</span>}
+          {d.counts?.video > 0 && <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white/90 tabular-nums backdrop-blur-sm">{d.counts.video} 视频</span>}
+        </div>
+        {fresh > 0 && (
+          <span className="absolute top-2.5 right-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums shadow-sm">
+            +{fresh > 99 ? "99" : fresh}
+          </span>
+        )}
+        <div className="absolute inset-x-0 bottom-0 p-3">
+          <p className="truncate text-[15px] leading-snug font-bold text-white">{d.title}</p>
+          <p className="mt-0.5 truncate text-[12px] text-white/75 tabular-nums">{seen ? `看到 ${seen}` : composition(d)}</p>
+        </div>
+      </button>
+    );
+  }
+
+  if (mode === "gallery") {
+    return (
+      <button type="button" onClick={onOpen} data-press="card"
+        className="folder-card cover-rim relative block aspect-square min-w-0 overflow-hidden rounded-[20px] bg-surface-tertiary text-left">
+        {cover && !broken
+          ? <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
+              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />
+          : <span className="absolute inset-0 grid place-items-center text-muted"><span className="block size-10">{FolderIcon(false)}</span></span>}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/78 via-black/15 to-transparent" />
+        {driveBadge && <span className="absolute top-2.5 left-2.5 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white">{driveBadge}</span>}
+        {fresh > 0 && (
+          <span className="absolute top-2.5 right-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums shadow-sm">
+            {fresh > 999 ? "999+" : fresh}
+          </span>
+        )}
+        <div className="absolute inset-x-0 bottom-0 p-3">
+          <p className="truncate text-[15px] font-semibold text-white">{d.title}</p>
+          <p className="mt-0.5 truncate text-[12px] text-white/80 tabular-nums">{total.toLocaleString()} 项{seen ? ` · ${seen}` : ""}</p>
+        </div>
+      </button>
+    );
+  }
+
+  if (mode === "bento") {
+    return (
+      <button type="button" onClick={onOpen} data-press="card"
+        className="folder-card min-w-0 overflow-hidden rounded-[18px] bg-surface p-2 text-left shadow-surface">
+        <span className="cover-rim relative block aspect-[4/3] overflow-hidden rounded-[12px] bg-surface-tertiary">
+          {cover && !broken
+            ? <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
+                className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />
+            : <span className="absolute inset-0 grid place-items-center text-muted"><span className="block size-9">{FolderIcon(false)}</span></span>}
+          {fresh > 0 && (
+            <span className="absolute top-2 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums shadow-sm">
+              {fresh > 999 ? "999+" : fresh}
+            </span>
+          )}
+        </span>
+        <span className="block truncate px-1 pt-2 text-[14px] font-semibold text-foreground">{d.title}</span>
+        <span className="mt-1 flex items-center gap-1 px-1 pb-0.5 text-[11px] tabular-nums">
+          <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-medium text-accent">{(d.counts?.photo ?? 0) + (d.counts?.gif ?? 0)} 图</span>
+          {(d.counts?.video ?? 0) > 0 && <span className="rounded-md bg-default px-1.5 py-0.5 text-muted">{d.counts.video} 影</span>}
+          {driveBadge && <span className="ml-auto text-[10px] text-muted">{driveBadge}</span>}
+        </span>
+      </button>
+    );
+  }
+
+  const cardRadius = ui.id === "monolith" ? "rounded-[4px] border border-border"
+    : ui.id === "editorial" ? "rounded-[10px] border border-border"
+    : ui.id === "classic" ? "rounded-[8px]"
+    : "rounded-2xl";
   return (
-    <button type="button" onClick={onOpen} data-press="card" className="folder-card min-w-0 text-left">
-      <span className="folder-card-cover relative block aspect-square overflow-hidden rounded-2xl bg-surface-tertiary">
+    <button type="button" onClick={onOpen} data-press="card"
+      className={`folder-card min-w-0 text-left ${ui.id === "editorial" ? "rounded-[12px] border border-border bg-surface p-2" : ui.id === "monolith" ? "rounded-[6px] border border-border bg-surface p-1.5" : ""}`}>
+      <span className={`folder-card-cover cover-rim relative block aspect-square overflow-hidden bg-surface-tertiary ${cardRadius}`}>
         {cover && !broken
           ? <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
               className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />
           : <span className="absolute inset-0 grid place-items-center text-muted"><span className="block size-10">{FolderIcon(false)}</span></span>}
         {fresh > 0 && (
-          <span className="absolute top-2 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums shadow-sm" aria-label={`新增 ${fresh} 项`}>
+          <span className={`absolute top-2 right-2 grid h-5 min-w-5 place-items-center bg-accent px-1.5 text-[11px] leading-none font-semibold text-accent-foreground tabular-nums shadow-sm ${ui.id === "monolith" ? "font-tech rounded-[3px]" : "rounded-full"}`}>
             {fresh > 999 ? "999+" : fresh}
           </span>
         )}
       </span>
-      <span className="block truncate pt-2 text-[15px] font-medium text-foreground">{d.title}</span>
-      <span className="block truncate pt-0.5 text-[13px] text-muted tabular-nums">{seen ? `看到 ${seen}` : composition(d)}</span>
+      <span className={`block truncate pt-2 text-[15px] font-medium text-foreground ${ui.id === "editorial" ? "font-display font-semibold" : ""}`}>{d.title}</span>
+      <span className={`block truncate pt-0.5 text-[13px] text-muted tabular-nums ${ui.id === "monolith" ? "font-tech text-[11px]" : ""}`}>
+        {seen ? `看到 ${seen}` : composition(d)}
+      </span>
     </button>
   );
 }
 
 const SORTS = [["recent", "最近更新"], ["name", "名称"], ["path", "路径"], ["count", "数量"]] as const;
-const MIN_COUNTS = [[0, "不隐藏"], [5, "少于 5 个"], [10, "少于 10 个"], [30, "少于 30 个"]] as const; // 和设置里的选项一致(设置里另有"少于 2 个")
+const MIN_COUNTS = [[0, "不隐藏"], [5, "少于 5 个"], [10, "少于 10 个"], [30, "少于 30 个"]] as const;
 
-/** 排序与筛选(以前要进设置里改):排序方式、隐藏小文件夹。 */
 function SortSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { settings, update } = useApp();
   const single = (k: Set<Key>) => [...k][0];

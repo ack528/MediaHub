@@ -70,7 +70,7 @@ function MediaTileInner({
       data-item={item.id}
       data-hero
       data-press="tile"
-      className={`group relative block w-full overflow-hidden text-left outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
+      className={`media-tile group relative block w-full overflow-hidden text-left outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
       style={style}
       {...press}
       onPointerDown={(e) => { press.onPointerDown(e); prewarmThumb(item, e.currentTarget); }}

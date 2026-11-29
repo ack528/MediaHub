@@ -91,7 +91,7 @@ export function Home() {
           {visited.has(t.id) && (t.id === "folders" ? <FoldersPage /> : t.id === "random" ? <RandomPage /> : <SettingsPage />)}
         </div>
       ))}
-      {/* 底部导航跟着界面风格:简洁 / 玻璃 = 液态玻璃胶囊;Material / 经典 / 相册 = 不透明的三种(docs/28 §5) */}
+      {/* 底部导航跟着界面风格:glass = 液态玻璃折射胶囊;其余 7 种风格各有对应导航形态(docs/29) */}
       {ui.tabBar === "glass"
         ? <TabBar items={TABS} value={tab} onChange={select} glass={settings.glass} />
         : <DockBar items={TABS} value={tab} onChange={select} variant={ui.tabBar} />}
