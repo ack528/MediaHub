@@ -101,11 +101,13 @@ function HeroCard({ r, d, onOpen }: { r: RecentView; d: Dialog; onOpen: (d: Dial
   const cover = coverOf(d, r.view);
   const p = useProgress(d.id, r.view);
   const [loaded, setLoaded] = useState(false);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setLoaded(false); setBroken(false); }, [cover]);
   const pct = p ? Math.max(2, Math.min(100, Math.round(((p.rank + 1) / p.total) * 100))) : 0;
   return (
     <button type="button" data-press="card" onClick={() => onOpen(d)}
       className="continue-card cover-rim relative block aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-surface-tertiary text-left shadow-overlay">
-      {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
+      {cover && !broken && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
         className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
@@ -135,15 +137,20 @@ function Card({ r, d, order, variant, onOpen }: { r: RecentView; d: Dialog; orde
   const cover = coverOf(d, r.view);
   const p = useProgress(d.id, r.view);
   const [loaded, setLoaded] = useState(false);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setLoaded(false); setBroken(false); }, [cover]);
   const pct = p ? Math.max(2, Math.min(100, ((p.rank + 1) / p.total) * 100)) : 0;
+  const img = cover && !broken ? (
+    <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)}
+      className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />
+  ) : null;
 
   if (variant === "memories") {
     return (
       <button type="button" data-press="card" onClick={() => onOpen(d)}
         className="continue-card cover-rim relative aspect-[3/4] w-[38vw] max-w-[164px] shrink-0 snap-start overflow-hidden rounded-[20px] bg-surface-tertiary text-left"
         style={{ animationDelay: `${order * 40}ms` }}>
-        {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
-          className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
+        {img}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-3">
           <p className="truncate text-[14px] font-semibold text-white">{d.title}</p>
@@ -165,10 +172,7 @@ function Card({ r, d, order, variant, onOpen }: { r: RecentView; d: Dialog; orde
       <button type="button" data-press="card" onClick={() => onOpen(d)}
         className="continue-card flex w-[66vw] max-w-[248px] shrink-0 snap-start items-center gap-2.5 rounded-[8px] bg-surface p-2 text-left shadow-surface"
         style={{ animationDelay: `${order * 35}ms` }}>
-        <span className="cover-rim relative size-12 shrink-0 overflow-hidden rounded-[6px] bg-surface-tertiary">
-          {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
-            className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
-        </span>
+        <span className="cover-rim relative size-12 shrink-0 overflow-hidden rounded-[6px] bg-surface-tertiary">{img}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-medium text-foreground">{d.title}</span>
           <span className="mt-0.5 block truncate text-[11px] text-muted tabular-nums">
@@ -189,10 +193,7 @@ function Card({ r, d, order, variant, onOpen }: { r: RecentView; d: Dialog; orde
       <button type="button" data-press="card" onClick={() => onOpen(d)}
         className="continue-card w-[48vw] max-w-[214px] shrink-0 snap-start overflow-hidden rounded-[18px] bg-surface p-1.5 text-left shadow-surface"
         style={{ animationDelay: `${order * 40}ms` }}>
-        <div className="cover-rim relative aspect-[16/10] overflow-hidden rounded-[13px] bg-surface-tertiary">
-          {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
-            className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
-        </div>
+        <div className="cover-rim relative aspect-[16/10] overflow-hidden rounded-[13px] bg-surface-tertiary">{img}</div>
         <div className="px-1.5 pt-2 pb-1">
           <p className="truncate text-[14px] font-semibold text-foreground">{d.title}</p>
           <p className="mt-0.5 truncate text-[11px] text-muted tabular-nums">
@@ -213,10 +214,7 @@ function Card({ r, d, order, variant, onOpen }: { r: RecentView; d: Dialog; orde
       <button type="button" data-press="card" onClick={() => onOpen(d)}
         className="continue-card w-[48vw] max-w-[216px] shrink-0 snap-start rounded-[12px] border border-border bg-surface p-2 text-left"
         style={{ animationDelay: `${order * 40}ms` }}>
-        <div className="cover-rim relative aspect-[4/3] overflow-hidden rounded-[8px] bg-surface-tertiary">
-          {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
-            className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
-        </div>
+        <div className="cover-rim relative aspect-[4/3] overflow-hidden rounded-[8px] bg-surface-tertiary">{img}</div>
         <p className="font-display truncate pt-2 text-[15px] font-semibold text-foreground">{d.title}</p>
         <p className="truncate pt-0.5 text-[11px] text-muted tabular-nums">
           {p ? `${(p.rank + 1).toLocaleString()} / ${p.total.toLocaleString()}` : r.view.itemName || "上次阅读"}
@@ -237,8 +235,7 @@ function Card({ r, d, order, variant, onOpen }: { r: RecentView; d: Dialog; orde
         className="continue-card w-[46vw] max-w-[208px] shrink-0 snap-start rounded-[6px] border border-border bg-surface p-1.5 text-left"
         style={{ animationDelay: `${order * 40}ms` }}>
         <div className="relative aspect-[4/3] overflow-hidden rounded-[4px] border border-border bg-surface-tertiary">
-          {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
-            className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
+          {img}
           {p && (
             <span className="font-tech absolute top-1.5 right-1.5 rounded-[3px] bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
               {Math.round(pct)}%
@@ -257,8 +254,7 @@ function Card({ r, d, order, variant, onOpen }: { r: RecentView; d: Dialog; orde
     <button type="button" data-press="card" onClick={() => onOpen(d)}
       className="continue-card w-[48vw] max-w-[220px] shrink-0 snap-start text-left" style={{ animationDelay: `${order * 40}ms` }}>
       <div className="continue-cover cover-rim relative aspect-[4/3] overflow-hidden rounded-xl bg-surface-tertiary">
-        {cover && <img src={cover} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)}
-          className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`} />}
+        {img}
         {p && (
           <span className="absolute inset-x-0 bottom-0 h-[3px] bg-black/25">
             <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />

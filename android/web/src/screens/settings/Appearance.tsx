@@ -31,9 +31,9 @@ export function AppearanceSection() {
             return (
               <button key={p.id} type="button" data-press="card"
                 onClick={() => set({ uiStyle: p.uiStyle, palette: p.palette, theme: p.theme, darkTone: p.darkTone })}
-                className={`flex shrink-0 snap-start items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition-all ${
-                  on ? "border-accent bg-accent-soft/60" : "border-border bg-surface-secondary/70"
-                }`}>
+                className={`flex shrink-0 snap-start items-center gap-2.5 border px-3 py-2 text-left transition-all ${
+                  style.id === "monolith" ? "rounded-[6px]" : "rounded-2xl"
+                } ${on ? "border-accent bg-accent-soft/60" : "border-border bg-surface-secondary/70"}`}>
                 <span className="size-6 shrink-0 rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.15)]"
                   style={{ background: `linear-gradient(135deg, ${isDark ? c.dark : c.light} 0 55%, ${isDark ? "#141418" : "#f7f5f0"} 55% 100%)` }} />
                 <span className="min-w-0">
@@ -91,7 +91,7 @@ function PaletteGrid({ palette, hue, dyn, onPick }: { palette: PaletteId; hue: n
     const list = PALETTES.map((p) => ({ id: p.id, name: p.name, bg: half(p.light, p.dark), ink: contrast(p.light, "#fff") >= 2.4 ? "#fff" : "#111" }));
     if (dyn) list.push({ id: "dynamic", name: "壁纸取色", bg: `conic-gradient(${dyn.light} 0 33%, ${dyn.seed} 0 66%, ${dyn.dark} 0)`, ink: "#fff" });
     const c = accentOf("custom", hue);
-    list.push({ id: "custom", name: "自定义", bg: palette === "custom" ? half(c.light, c.dark) : RAINBOW, ink: "#fff" });
+    list.push({ id: "custom", name: "自定义", bg: palette === "custom" ? half(c.light, c.dark) : RAINBOW, ink: contrast(c.light, "#fff") >= 2.4 ? "#fff" : "#111" });
     return list;
   }, [dyn, hue, palette]);
   return (

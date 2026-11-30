@@ -166,22 +166,10 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
             匹配的文件夹 ({matchedDialogs.length})
           </p>
           <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-4 pb-2">
-            {matchedDialogs.map((d) => {
-              const cover = s.avatarCover ? dialogCover(d) : undefined;
-              return (
-                <button key={d.id} type="button" data-press="card"
-                  onClick={() => nav.push({ name: "chat", params: { id: d.id, title: d.title } })}
-                  className={`flex w-44 shrink-0 items-center gap-2.5 bg-surface p-2 text-left shadow-surface ${mono ? "rounded-[6px] border border-border" : "rounded-2xl"}`}>
-                  <span className={`cover-rim relative grid size-10 shrink-0 place-items-center overflow-hidden bg-default text-muted ${mono ? "rounded-[4px]" : "rounded-xl"}`}>
-                    {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <Folder className="size-4" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold text-foreground">{d.title}</span>
-                    <span className={`block truncate text-[11px] text-muted tabular-nums ${mono ? "font-tech" : ""}`}>{mediaCount(d)} 项</span>
-                  </span>
-                </button>
-              );
-            })}
+            {matchedDialogs.map((d) => (
+              <SearchDialogChip key={d.id} d={d} cover={s.avatarCover ? dialogCover(d) : undefined} mono={mono}
+                onOpen={() => { pushHistory(q); nav.push({ name: "chat", params: { id: d.id, title: d.title } }); }} />
+            ))}
           </div>
         </section>
       )}
@@ -208,13 +196,19 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
       )}
 
       {items.length === 0 ? (
-        <StateView
-          loading={loading}
-          error={error}
-          onRetry={() => run(q, null)}
-          icon={<Magnifier className="size-8" />}
-          empty={searched ? `没有找到「${searched}」` : dialogId ? "输入文件名,点结果回到文件夹里的那一条(长按直接打开)" : "输入文件名或文件夹名的一部分"}
-        />
+        matchedDialogs.length > 0 && !loading && !error ? (
+          <p className="px-4 py-4 text-center text-xs text-muted">
+            {searched ? `没有文件名包含「${searched}」的文件` : "正在查找匹配的文件名…"}
+          </p>
+        ) : (
+          <StateView
+            loading={loading}
+            error={error}
+            onRetry={() => run(q, null)}
+            icon={<Magnifier className="size-8" />}
+            empty={searched ? `没有找到「${searched}」` : dialogId ? "输入文件名,点结果回到文件夹里的那一条(长按直接打开)" : "输入文件名或文件夹名的一部分"}
+          />
+        )
       ) : (
         <div className="pb-safe">
           <p className={`px-4 py-2 text-xs text-muted ${mono ? "font-tech uppercase" : ""}`}>
@@ -230,5 +224,22 @@ export function SearchScreen({ dialogId, dialogTitle }: { dialogId?: string; dia
         </div>
       )}
     </div>
+  );
+}
+
+function SearchDialogChip({ d, cover, mono, onOpen }: { d: Dialog; cover?: string; mono: boolean; onOpen: () => void }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [cover]);
+  return (
+    <button type="button" data-press="card" onClick={onOpen}
+      className={`flex w-44 shrink-0 items-center gap-2.5 bg-surface p-2 text-left shadow-surface ${mono ? "rounded-[6px] border border-border" : "rounded-2xl"}`}>
+      <span className={`cover-rim relative grid size-10 shrink-0 place-items-center overflow-hidden bg-default text-muted ${mono ? "rounded-[4px]" : "rounded-xl"}`}>
+        {cover && !broken ? <img src={cover} alt="" onError={() => setBroken(true)} className="size-full object-cover" /> : <Folder className="size-4" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs font-semibold text-foreground">{d.title}</span>
+        <span className={`block truncate text-[11px] text-muted tabular-nums ${mono ? "font-tech" : ""}`}>{mediaCount(d)} 项</span>
+      </span>
+    </button>
   );
 }

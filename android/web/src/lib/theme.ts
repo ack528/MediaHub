@@ -370,7 +370,7 @@ export function themeInput(s: Settings, dark: boolean, dynamic?: DynamicColors |
 let applied = "";
 export function applyTheme(t: ThemeInput): Theme {
   const theme = buildTheme(t);
-  const key = JSON.stringify(theme.vars) + t.style;
+  const key = `${JSON.stringify(theme.vars)}|${t.style}|${t.palette}|${t.darkTone}`;
   if (key !== applied) {
     applied = key;
     const el = document.documentElement;

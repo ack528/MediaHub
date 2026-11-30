@@ -91,7 +91,7 @@ export function DateScrubber({ scroller, top, range, onJump }: {
   const visible = scrolling || dragging;
   return (
     <div ref={track} aria-hidden className="pointer-events-none fixed right-[var(--sar)] z-30 w-14 transition-opacity duration-200"
-      style={{ top: "calc(var(--sat) + 72px)", bottom: "calc(var(--sab) + 20px)", opacity: visible ? 1 : 0 }}>
+      style={{ top: "calc(var(--sat) + var(--chat-hdr-h) + 8px)", bottom: "calc(var(--sab) + 20px)", opacity: visible ? 1 : 0 }}>
       <div
         className={`absolute right-1 grid w-9 place-items-center rounded-full bg-surface text-muted shadow-overlay touch-none ${visible ? "pointer-events-auto" : ""}`}
         style={{ height: THUMB, top: `calc((100% - ${THUMB}px) * ${f})` }}
@@ -114,7 +114,7 @@ export function DayPill({ top }: { top: ValueStore<number | null> }) {
   const cur = useSyncExternalStore(top.sub, top.get);
   if (cur == null) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-10 flex justify-center" style={{ top: "calc(var(--sat) + 104px)" }}>
+    <div className="pointer-events-none fixed inset-x-0 z-10 flex justify-center" style={{ top: "calc(var(--sat) + var(--chat-hdr-h) + 8px)" }}>
       <span className="day-pill rounded-full bg-surface/95 px-3 py-1 text-xs font-medium text-accent shadow-overlay">{dayLabel(new Date(cur).toISOString())}</span>
     </div>
   );

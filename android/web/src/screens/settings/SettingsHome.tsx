@@ -1,6 +1,7 @@
 import { LatencyChip } from "../../components/LinkQuality";
 import { Avatar, Card, Chip } from "@heroui/react";
 import { CircleInfo, Cpu, Database, Display, FileText, Folder, Globe, LayoutCellsLarge, MagicWand, Moon, Picture, Play, Server, Sliders, Speedometer, Sun } from "@gravity-ui/icons";
+import { haptic } from "../../lib/bridge";
 import { useApp, useUi } from "../../lib/app";
 import { PALETTES, styleOf, type PaletteId } from "../../lib/theme";
 import { type Tone } from "../../lib/tones";
@@ -79,7 +80,7 @@ export function SettingsHome() {
               </span>
               <span className="truncate text-sm font-semibold text-foreground">{style.name} · {palName}</span>
             </button>
-            <button type="button" data-press="card" onClick={() => update({ theme: dark ? "light" : "dark" })}
+            <button type="button" data-press="card" onClick={() => { haptic(dark ? "ToggleOff" : "ToggleOn"); update({ theme: dark ? "light" : "dark" }); }}
               className="flex flex-col justify-between gap-2 rounded-[18px] bg-surface p-3.5 text-left shadow-surface">
               <span className="flex items-center gap-1.5 text-xs text-muted">
                 {dark ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}快速切换明暗

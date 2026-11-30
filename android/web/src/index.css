@@ -129,7 +129,8 @@ img { -webkit-user-drag: none; }
 }
 
 /* 查看器正在看的那一格:留出顶栏 + 快捷控制条的高度 */
-[data-item] { scroll-margin-top: calc(var(--sat) + 108px); scroll-margin-bottom: calc(var(--sab) + 16px); }
+:root { --chat-hdr-h: 96px; }
+[data-item] { scroll-margin-top: calc(var(--sat) + var(--chat-hdr-h) + 12px); scroll-margin-bottom: calc(var(--sab) + 16px); }
 
 /* 液态玻璃胶囊底部导航 */
 :root { --tabbar-cut: #fff; }
@@ -183,7 +184,7 @@ img { -webkit-user-drag: none; }
 .hdr { height: 3.5rem; }
 .hdr-lg { height: 4rem; }
 @media (orientation: landscape) and (max-height: 520px) {
-  :root { --tabbar-space: 64px; }
+  :root { --tabbar-space: 64px; --chat-hdr-h: 44px; }
   .home-big-title { display: none; }
   .home-bar-title { opacity: 1; }
   .home-tabs { top: calc(var(--sat) + 2.75rem); }
@@ -192,6 +193,7 @@ img { -webkit-user-drag: none; }
   .tabbar-nav { padding-bottom: calc(var(--sab) + 6px) !important; }
   .tabbar-nav > div { transform: scale(0.85); transform-origin: bottom center; }
   .chat-quickbar { display: none !important; }
+  .chat-view-btn { display: inline-flex !important; }
 }
 
 /* =====================================================================================
@@ -233,9 +235,13 @@ img { -webkit-user-drag: none; }
 
 .dockbar-cinema .dockbar-row {
   height: 60px;
-  background: color-mix(in oklab, var(--overlay) 92%, #000);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35), inset 0 0 0 0.5px color-mix(in oklab, var(--accent) 26%, var(--border));
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow), 0 0 0 0.5px color-mix(in oklab, var(--accent) 22%, var(--border));
   --tabbar-cut: var(--overlay);
+}
+.dark .dockbar-cinema .dockbar-row {
+  background: color-mix(in oklab, var(--overlay) 94%, #000);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.48), inset 0 0 0 0.5px color-mix(in oklab, var(--accent) 28%, var(--border));
 }
 
 .dockbar-editorial .dockbar-row {
@@ -338,6 +344,8 @@ img { -webkit-user-drag: none; }
 [data-ui="bento"] :is(.page-header, .home-bar) .button--icon-only {
   background: var(--surface); box-shadow: var(--surface-shadow);
 }
+[data-ui="cinema"] .home-bar { transition: background-color 180ms ease-out; }
+[data-ui="cinema"] .home-bar:not([data-collapsed]) { background-color: transparent; }
 [data-ui="cinema"] :is(.page-header, .home-bar) .button--icon-only {
   background: color-mix(in oklab, var(--surface) 85%, transparent); border: 0.5px solid var(--border);
 }

@@ -510,7 +510,7 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
               <Button isIconOnly variant="ghost" aria-label="在文件夹中搜索" onPress={() => nav.push({ name: "search", params: { dialogId: id, title: dialog?.title ?? titleHint } })}>
                 <Magnifier className="size-5" />
               </Button>
-              <Button isIconOnly variant="ghost" aria-label={`切换到${nextMode.label}`} onPress={() => { haptic("Tick"); change({ mode: nextMode.id }); }}>
+              <Button isIconOnly variant="ghost" className="chat-view-btn hidden" aria-label={`切换到${nextMode.label}`} onPress={() => { haptic("Tick"); change({ mode: nextMode.id }); }}>
                 <nextMode.icon className="size-5" />
               </Button>
               <Button isIconOnly variant="ghost" aria-label="视图与排序" onPress={() => setSheet(true)}>
@@ -518,17 +518,18 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
               </Button>
             </>
           )}
-        />
-        {!selecting && (
-          <ChatQuickBar
-            uiId={ui.id}
-            opts={opts}
-            counts={counts}
-            onFilter={(nextTypes) => { haptic("Segment"); change({ types: nextTypes }); }}
-            onMode={(m) => { haptic("Segment"); change({ mode: m }); }}
-            onFlipDir={() => { haptic("Tick"); change({ asc: !opts.asc }); }}
-          />
-        )}
+        >
+          {!selecting && (
+            <ChatQuickBar
+              uiId={ui.id}
+              opts={opts}
+              counts={counts}
+              onFilter={(nextTypes) => { haptic("Segment"); change({ types: nextTypes }); }}
+              onMode={(m) => { haptic("Segment"); change({ mode: m }); }}
+              onFlipDir={() => { haptic("Tick"); change({ asc: !opts.asc }); }}
+            />
+          )}
+        </PageHeader>
       </div>
 
       {status === "loading" && items.length === 0 ? (
@@ -562,7 +563,7 @@ export function ChatScreen({ id, titleHint, focus }: { id: string; titleHint?: s
       {status === "ready" && range && total >= 100 && <DateScrubber scroller={scroller} top={topTime} range={range} onJump={jumpToDate} />}
 
       {status === "loading" && items.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat)+106px)] z-30 flex justify-center">
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat)+var(--chat-hdr-h)+10px)] z-30 flex justify-center">
           <Chip variant="secondary" className="shadow-overlay"><Spinner size="sm" />加载中</Chip>
         </div>
       )}
@@ -856,22 +857,24 @@ function ChatQuickBar({
   onFlipDir: () => void;
 }) {
   const mono = uiId === "monolith";
+  const edit = uiId === "editorial";
   const allOn = opts.types.length === 3;
   const chips: { key: string; label: string; types: string[]; show: boolean }[] = [
     { key: "all", label: "全部", types: ["photo", "video", "gif"], show: true },
-    { key: "photo", label: "照片", types: ["photo"], show: !counts || counts.photo > 0 || (opts.types.length === 1 && opts.types[0] === "photo") },
-    { key: "video", label: "视频", types: ["video"], show: !counts || counts.video > 0 || (opts.types.length === 1 && opts.types[0] === "video") },
-    { key: "gif", label: "动图", types: ["gif"], show: !counts || counts.gif > 0 || (opts.types.length === 1 && opts.types[0] === "gif") },
+    { key: "photo", label: "照片", types: ["photo"], show: !counts || counts.photo > 0 || opts.types.includes("photo") },
+    { key: "video", label: "视频", types: ["video"], show: !counts || counts.video > 0 || opts.types.includes("video") },
+    { key: "gif", label: "动图", types: ["gif"], show: !counts || counts.gif > 0 || opts.types.includes("gif") },
   ];
-  const isChipOn = (c: (typeof chips)[number]) => c.key === "all" ? allOn : opts.types.length === 1 && opts.types[0] === c.key;
+  const isChipOn = (c: (typeof chips)[number]) => c.key === "all" ? allOn : !allOn && opts.types.includes(c.key);
 
   return (
-    <div className={`chat-quickbar flex h-10 items-center gap-2 bg-background px-3 ${mono ? "border-b border-border" : "shadow-[inset_0_-0.5px_0_var(--separator)]"}`}>
+    <div className={`chat-quickbar flex h-10 items-center gap-2 px-3 ${mono || edit ? "" : "shadow-[inset_0_-0.5px_0_var(--separator)]"}`}>
       <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
         {chips.filter((c) => c.show).map((c) => {
           const on = isChipOn(c);
+          const onlyThis = opts.types.length === 1 && opts.types[0] === c.key;
           return (
-            <button key={c.key} type="button" data-press="dim" onClick={() => onFilter(on && c.key !== "all" ? ["photo", "video", "gif"] : c.types)}
+            <button key={c.key} type="button" data-press="dim" onClick={() => onFilter(onlyThis && c.key !== "all" ? ["photo", "video", "gif"] : c.types)}
               className={`shrink-0 px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 mono
                   ? `font-tech rounded-[4px] border uppercase ${on ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted"}`

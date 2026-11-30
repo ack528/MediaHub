@@ -169,23 +169,7 @@ export function RandomScreen({ label, roots, asTab }: { label: string | null; ro
         <>
           <div className="flex items-start gap-1.5 px-1.5 pt-1">
             {masonryCols.map((col, i) => (
-              <div key={i} className="flex min-w-0 flex-1 flex-col gap-1.5">
-                {col.map((it) => {
-                  const ratio = Math.min(2, Math.max(0.5, aspectOf(it)));
-                  return (
-                    <button key={it.id} type="button" data-item={it.id} data-hero data-press="card"
-                      onClick={() => open(it)} onPointerDown={(e) => prewarmThumb(it, e.currentTarget)} className="block w-full text-left">
-                      <div className="feed-card-box cover-rim relative overflow-hidden rounded-xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }}>
-                        <Thumb item={it} width={s.gridThumbWidth} className="absolute inset-0" />
-                        <span className="pointer-events-none absolute right-1 bottom-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] leading-none text-white tabular-nums">
-                          {it.type === "video" ? formatDuration(it.durationMs) || "视频" : formatShortTime(it.takenAt)}
-                        </span>
-                      </div>
-                      <p className="truncate px-0.5 pt-0.5 pb-1 text-[11px] leading-tight text-muted">{stripExt(it.name)}</p>
-                    </button>
-                  );
-                })}
-              </div>
+              <RandomMasonryColumn key={i} items={col} width={s.gridThumbWidth} showName={s.showVideoName} showDuration={s.showDuration} onOpen={open} />
             ))}
           </div>
           <div ref={bottom} className="grid h-16 place-items-center pb-safe">
@@ -211,6 +195,43 @@ export function RandomScreen({ label, roots, asTab }: { label: string | null; ro
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function RandomMasonryColumn({ items, width, showName, showDuration, onOpen }: {
+  items: Item[]; width: number; showName: boolean; showDuration: boolean; onOpen: (i: Item) => void;
+}) {
+  const chunks = useChunks(items, 16);
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      {chunks.map((c) => {
+        const part = items.slice(c.start, c.end);
+        return (
+          <Chunk key={c.key} ids={part.map((x) => x.id)} className="flex flex-col gap-1.5">
+            {part.map((it) => {
+              const ratio = Math.min(2, Math.max(0.5, aspectOf(it)));
+              const badge = it.type === "video"
+                ? (showDuration ? formatDuration(it.durationMs) || "视频" : "视频")
+                : it.type === "gif" ? "GIF" : formatShortTime(it.takenAt);
+              return (
+                <button key={it.id} type="button" data-item={it.id} data-hero data-press="card"
+                  onClick={() => onOpen(it)} onPointerDown={(e) => prewarmThumb(it, e.currentTarget)} className="block w-full text-left">
+                  <div className="feed-card-box cover-rim relative overflow-hidden rounded-xl bg-surface-tertiary" style={{ aspectRatio: String(ratio) }}>
+                    <Thumb item={it} width={width} className="absolute inset-0" />
+                    {badge && (
+                      <span className="pointer-events-none absolute right-1 bottom-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] leading-none text-white tabular-nums">
+                        {badge}
+                      </span>
+                    )}
+                  </div>
+                  {showName && <p className="truncate px-0.5 pt-0.5 pb-1 text-[11px] leading-tight text-muted">{stripExt(it.name)}</p>}
+                </button>
+              );
+            })}
+          </Chunk>
+        );
+      })}
     </div>
   );
 }

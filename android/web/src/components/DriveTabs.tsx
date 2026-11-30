@@ -26,7 +26,7 @@ export function DriveTabs({ items, value, onChange }: { items: { id: string; lab
       else if (right > r.scrollLeft + r.clientWidth) r.scrollTo({ left: right - r.clientWidth, behavior: "smooth" });
     }
     const b = bar.current;
-    if (ui.driveStyle !== "underline" || !b) return;
+    if (ui.driveStyle !== "underline" || !b) { first.current = true; return; }
     const txt = r.querySelector<HTMLElement>(`[data-tab="${CSS.escape(value)}"] .tab-text`);
     if (!txt) { b.style.opacity = "0"; return; }
     const w = Math.max(18, txt.offsetWidth);

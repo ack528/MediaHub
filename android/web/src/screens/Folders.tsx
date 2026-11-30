@@ -197,12 +197,12 @@ export function FoldersScreen() {
   const hasBigTitle = ui.homeHeader !== "search" && ui.homeHeader !== "center";
   useEffect(() => {
     const page = pageRef.current, t = bigTitle.current, h = headerRef.current;
-    if (!page || !t || !h) return;
+    if (!page || !t || !h) { h?.removeAttribute("data-collapsed"); return; }
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) h.removeAttribute("data-collapsed"); else h.setAttribute("data-collapsed", ""); },
       { root: page, rootMargin: `-${Math.round(h.getBoundingClientRect().height)}px 0px 0px 0px`, threshold: 0 });
     io.observe(t);
-    return () => io.disconnect();
-  }, [ui.homeHeader]);
+    return () => { io.disconnect(); h.removeAttribute("data-collapsed"); };
+  }, [ui.id, hasBigTitle]);
 
   const pull = usePullToRefresh(pageRef, async () => {
     await Promise.all([load(), call<RecentView[]>("view.recentList").then(setViews).catch(() => {})]);
@@ -232,7 +232,7 @@ export function FoldersScreen() {
 
   return (
     <div ref={pageRef} className="page bg-list" style={{ paddingBottom: TAB_BAR_SPACE, touchAction: "pan-y" }}>
-      {ui.id === "cinema" && <div aria-hidden className="cinema-ambient pointer-events-none fixed inset-x-0 top-0 z-0 h-72" />}
+      {ui.id === "cinema" && <div aria-hidden className="cinema-ambient pointer-events-none absolute inset-x-0 top-0 z-0 h-72" />}
 
       {ui.homeHeader === "search" ? (
         <header ref={headerRef} className="home-bar sticky top-0 z-20 bg-list pt-safe">
@@ -336,10 +336,13 @@ export function FoldersScreen() {
       <div ref={listRef} className="relative z-10 mx-auto flex min-h-[60vh] w-full max-w-5xl flex-col pt-2">
         {label === "all" && quickFilter === "all" && <ContinueStrip items={views} dialogs={dialogsById} onOpen={openDialog} />}
 
-        {/* 快捷筛选条(非经典 / 非Bento时提供轻量过滤,有更新或已选筛选才出现) */}
-        {hasQuickFilter && ui.id !== "classic" && ui.id !== "bento" && (
+        {/* 快捷筛选条(非经典 / 非Bento时提供轻量过滤;classic 下仅在已筛选时允许一键清除) */}
+        {hasQuickFilter && ((ui.id !== "classic" && ui.id !== "bento") || quickFilter !== "all") && (
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2">
-            {([["all", "全部"], ...(freshCount > 0 ? [["fresh", `有更新 ${freshCount}`]] : []), ["video", "含视频"]] as [QuickFilter, string][]).map(([k, text]) => {
+            {(ui.id === "classic"
+              ? ([["all", `正在筛选「${quickFilter === "fresh" ? "有更新" : "含视频"}」 · 点此显示全部`]] as [QuickFilter, string][])
+              : ([["all", "全部"], ...(freshCount > 0 ? [["fresh", `有更新 ${freshCount}`]] : []), ["video", "含视频"]] as [QuickFilter, string][])
+            ).map(([k, text]) => {
               const on = quickFilter === k;
               return (
                 <button key={k} type="button" data-press="dim" onClick={() => { haptic("Segment"); setQuickFilter(k); }}
@@ -435,6 +438,7 @@ function DialogRow({ d, view, recent, first, last, driveBadge, onOpen }: {
   const ui = useUi();
   const cover = settings.avatarCover ? dialogCover(d) : undefined;
   const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [cover]);
   const seen = view?.itemName || recent;
   const total = mediaCount(d);
   const fresh = view?.seenTotal && total > view.seenTotal ? total - view.seenTotal : 0;
@@ -475,6 +479,7 @@ function FolderCard({ d, mode, driveBadge, view, recent, onOpen }: {
   const cover = settings.avatarCover ? dialogCover(d, 480) : undefined;
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  useEffect(() => { setBroken(false); setLoaded(false); }, [cover]);
   const seen = view?.itemName || recent;
   const total = mediaCount(d);
   const fresh = view?.seenTotal && total > view.seenTotal ? total - view.seenTotal : 0;
