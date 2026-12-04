@@ -159,6 +159,19 @@ data class AppSettings(
     // ---- 网络(重启生效)
     val connectTimeoutSec: Int = 5,
     val readTimeoutSec: Int = 30,
+    // ---- HyperChanger 风格原生 UI 与动效(7.0.0)
+    val interfaceStyle: String = "hyper",             // hyper(MIUIX HyperOS 4) / color(ColorOS 连续曲率)
+    val glassMaterial: String = "glass",              // glass(Kyant Backdrop 折射玻璃) / hyper_os_glass(MIUIX 柔光玻璃)
+    val monetEnabled: Boolean = false,                // Monet 动态取色
+    val colorTheme: String = "system",                // system / 10 套莫兰迪预设 / custom
+    val customColor: Int = 0xFF6376B5.toInt(),        // 自定义种子色
+    val monetPalette: String = "tonal_spot",          // 9 种 ThemePaletteStyle
+    val monetColorSpec: String = "2021",              // 2021(Material 3) / 2025(Expressive)
+    val navStyle: String = "hyper_os_floating",       // hyper_os_floating / hyper_os / harmony_os_floating / color_os / liquid_glass
+    val navLabelMode: String = "icon_and_text",       // icon_and_text / icon_only / text_only
+    val predictiveBackEnabled: Boolean = true,        // 动量预测性返回
+    val predictiveBackProgress: Int = 90,             // 预测性返回最大进度(10..100)
+    val sharedViewAnimation: Boolean = true,          // 一镜到底无缝展开/收回动画
 )
 
 class SettingsStore(private val ctx: Context, private val scope: CoroutineScope) {

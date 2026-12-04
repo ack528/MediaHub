@@ -799,6 +799,7 @@ class WebBridge(private val c: AppContainer, private val web: WebView, private v
         /** 文件被删除(手机端):所有打开着的列表把它们去掉。 */
         fun notifyDeleted(ids: List<String>) {
             if (ids.isEmpty()) return
+            com.localtg.ui.hyper.HyperMediaEvents.notify(ids)
             val v = JsonArray(ids.map { JsonPrimitive(it) })
             android.os.Handler(android.os.Looper.getMainLooper()).post { live.toList().forEach { it.emit("mediaDeleted", v) } }
         }

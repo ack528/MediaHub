@@ -30,3 +30,7 @@
 
 # Coil 3
 -dontwarn coil3.**
+
+# MIUIX & Kyant Backdrop
+-dontwarn top.yukonga.miuix.**
+-dontwarn com.kyant.**

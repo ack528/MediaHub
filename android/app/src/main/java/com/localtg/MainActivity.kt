@@ -84,6 +84,9 @@ abstract class TgActivity : ComponentActivity() {
         }
     }
 
+    /** 是否使用旧版 TgTheme 包裹内容;新版 HyperApp 自带 HyperTheme (MIUIX)。 */
+    protected open val useTgTheme = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         applyTransitions()
         super.onCreate(savedInstanceState)
@@ -103,7 +106,15 @@ abstract class TgActivity : ComponentActivity() {
             LaunchedEffect(st.forceHighRefresh) { applyHighRefresh() }
             val base = androidx.compose.ui.platform.LocalDensity.current
             val density = remember(base, st.fontScale) { androidx.compose.ui.unit.Density(base.density, base.fontScale * st.fontScale) }
-            TgTheme(st.theme) {
+            if (useTgTheme) {
+                TgTheme(st.theme) {
+                    CompositionLocalProvider(
+                        LocalSettings provides st,
+                        com.localtg.ui.LocalHaptics provides c.haptics,
+                        androidx.compose.ui.platform.LocalDensity provides density,
+                    ) { Content() }
+                }
+            } else {
                 CompositionLocalProvider(
                     LocalSettings provides st,
                     com.localtg.ui.LocalHaptics provides c.haptics,
@@ -161,15 +172,16 @@ abstract class TgActivity : ComponentActivity() {
     }
 }
 
-/** 首页:React + HeroUI 网页界面(见 [com.localtg.web.WebAppHost]);以前的 Compose 页面不再从这里进入。 */
+/** 首页:100% 原生 Jetpack Compose (MIUIX + Kyant0 Backdrop,参照 ColdP/HyperChanger)。 */
 class MainActivity : TgActivity() {
     override val customTransitions = false
+    override val useTgTheme = false
 
-    /** 和网页的 HeroUI 背景色(--background)一致:WebView 第一帧画出来之前不闪。 */
+    /** 和当前配色的表面底色一致:冷启动第一帧画出来之前不闪。 */
     override fun windowBackground(night: Boolean): android.graphics.drawable.Drawable = webBackground(night)
 
     @Composable
-    override fun Content() = com.localtg.web.WebAppHost(container)
+    override fun Content() = com.localtg.ui.hyper.HyperApp(container)
 }
 
 /** 和网页当前配色的 --background 一致(界面风格 / 主题配色由网页计算,见 [com.localtg.ui.ThemeColors])。 */
