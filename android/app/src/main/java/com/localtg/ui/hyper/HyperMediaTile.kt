@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -86,7 +87,7 @@ fun CommonMediaTile(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 600f),
         label = "tilePressScale",
     )
-    val shape = RoundedCornerShape(corner)
+    val shape = RoundedRectangle(corner)
     val scheme = MiuixTheme.colorScheme
 
     Box(
@@ -147,7 +148,7 @@ fun HyperFilterPill(
     val hap = LocalHapticFeedback.current
     Box(
         modifier
-            .clip(RoundedCornerShape(50))
+            .clip(Capsule())
             .background(if (selected) scheme.primary else scheme.surfaceContainer)
             .clickable {
                 hap.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -258,14 +259,14 @@ fun HyperButton(
         modifier
             .heightIn(min = 48.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
-            .clip(RoundedCornerShape(50))
+            .clip(Capsule())
             .background(bg)
             .clickable(enabled = enabled && !busy, interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (busy) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = fg, strokeWidth = 2.dp)
+            InfiniteProgressIndicator(modifier = Modifier.size(18.dp), color = fg)
         } else {
             Text(text, style = MiuixTheme.textStyles.headline1, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
         }

@@ -31,12 +31,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -53,8 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.localtg.ui.tg.LocalTg
-import com.localtg.ui.tg.TgIcons
+import androidx.compose.ui.unit.dp
 
 /*
  * 播放器右上角的「更多」菜单(1.12.1 重做,2.0 统一对齐:1.12.0 的整块面板 + 图标磁贴太大、图标要想一会才懂,改回右上角的小浮层 + 纯文字行):
@@ -129,8 +129,8 @@ internal fun PlayerMenuHost(
 @Composable
 private fun Modifier.menuClick(kind: Hap? = null, onClick: () -> Unit): Modifier {
     val hap = LocalHaptics.current
-    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    return this.clickable(interactionSource = src, indication = androidx.compose.material3.ripple(color = Color.White)) { kind?.let { hap.perform(it) }; onClick() }
+    val src = remember { MutableInteractionSource() }
+    return this.clickable(interactionSource = src, indication = LocalIndication.current) { kind?.let { hap.perform(it) }; onClick() }
 }
 
 /** 一行:名称 + 当前值(右对齐,弱化色)+ 右侧固定宽度的箭头位(没有箭头的行也留着,数值才会和别的行右对齐)。 */
@@ -228,9 +228,11 @@ internal fun MenuSwitch(title: String, checked: Boolean, onChange: (Boolean) -> 
         val hapS = LocalHaptics.current
         Switch(
             checked, { v -> hapS.perform(if (v) Hap.ToggleOn else Hap.ToggleOff); onChange(v) }, modifier = Modifier.padding(start = 8.dp).scale(0.8f),
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = Vx.Accent, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
-                uncheckedTrackColor = Vx.Segment, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
+            colors = SwitchDefaults.switchColors(
+                checkedThumbColor = Color.White,
+                uncheckedThumbColor = Color.White,
+                checkedTrackColor = Vx.Accent,
+                uncheckedTrackColor = Vx.Segment,
             ),
         )
     }

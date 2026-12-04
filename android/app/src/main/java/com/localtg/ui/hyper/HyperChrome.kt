@@ -71,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -93,6 +95,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
@@ -115,6 +118,7 @@ import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 val LocalToolbarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 val LocalDialogBackdrop = compositionLocalOf<LayerBackdrop?> { null }
@@ -724,12 +728,23 @@ fun HyperSliderRow(
     valueText: String,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int = 0,
+    defaultValue: Float? = null,
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val colors = MiuixTheme.colorScheme
+    var editOpen by remember { mutableStateOf(false) }
+    var editText by remember { mutableStateOf("") }
+
     Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clickable(enabled = enabled) {
+                    editText = if (value % 1f == 0f) value.roundToInt().toString() else "%.2f".format(value)
+                    editOpen = true
+                }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MiuixTheme.textStyles.headline1, color = colors.onSurface, modifier = Modifier.weight(1f))
                 Text(valueText, style = MiuixTheme.textStyles.body2, color = colors.primary, fontWeight = FontWeight.Medium)
@@ -746,9 +761,53 @@ fun HyperSliderRow(
         }
         HyperDivider()
     }
+
+    HyperGlassDialog(
+        show = editOpen,
+        title = title,
+        summary = "范围：${if (valueRange.start % 1f == 0f) valueRange.start.roundToInt() else valueRange.start} ~ ${if (valueRange.endInclusive % 1f == 0f) valueRange.endInclusive.roundToInt() else valueRange.endInclusive}",
+        onDismissRequest = { editOpen = false },
+    ) {
+        TextField(
+            value = editText,
+            onValueChange = { editText = it },
+            label = "输入数值",
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (defaultValue != null) {
+                HyperButton(
+                    "恢复默认",
+                    {
+                        onValueChange(defaultValue.coerceIn(valueRange))
+                        onValueChangeFinished?.invoke()
+                        editOpen = false
+                    },
+                    primary = false,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                HyperButton("取消", { editOpen = false }, primary = false, modifier = Modifier.weight(1f))
+            }
+            HyperButton(
+                "确定",
+                {
+                    val parsed = editText.trim().toFloatOrNull()
+                    if (parsed != null) {
+                        onValueChange(parsed.coerceIn(valueRange))
+                        onValueChangeFinished?.invoke()
+                    }
+                    editOpen = false
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
 }
 
-/** 样式一致的选择行:点击弹出 HyperGlassBottomSheet 单选列表,支持玻璃效果与即时反馈。 */
+/** 严格对标 HyperChanger: 优先弹出锚定玻璃菜单(GlassDropdownPreference), Color 模式弹出连续曲率底栏面板。 */
 @Composable
 fun HyperDropdownRow(
     title: String,
@@ -758,82 +817,14 @@ fun HyperDropdownRow(
     enabled: Boolean = true,
     onSelectedIndexChange: (Int) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    val colors = MiuixTheme.colorScheme
-    val hap = LocalHapticFeedback.current
-    val safeIndex = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-    val currentLabel = items.getOrNull(safeIndex).orEmpty()
-
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(enabled = enabled && items.isNotEmpty(), role = Role.Button) { open = true }
-                .padding(horizontal = 16.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MiuixTheme.textStyles.headline1, color = colors.onSurface.copy(alpha = if (enabled) 1f else .38f))
-                if (!summary.isNullOrEmpty()) {
-                    Text(summary, style = MiuixTheme.textStyles.body2, color = colors.onSurfaceVariantSummary.copy(alpha = if (enabled) 1f else .38f))
-                }
-            }
-            Text(
-                currentLabel,
-                style = MiuixTheme.textStyles.body2,
-                color = colors.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Image(
-                rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                colorFilter = ColorFilter.tint(colors.onSurfaceVariantSummary.copy(alpha = if (enabled) 1f else .38f)),
-            )
-        }
-        HyperDivider()
-    }
-
-    HyperGlassBottomSheet(
-        show = open,
+    GlassDropdownPreference(
         title = title,
-        subtitle = summary,
-        onDismissRequest = { open = false },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items.forEachIndexed { idx, label ->
-                val selected = idx == safeIndex
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                        .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable {
-                            hap.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onSelectedIndexChange(idx)
-                            open = false
-                        }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        label,
-                        style = MiuixTheme.textStyles.body1,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) colors.primary else colors.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (selected) {
-                        Image(
-                            rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            colorFilter = ColorFilter.tint(colors.primary),
-                        )
-                    }
-                }
-            }
-        }
-    }
+        items = items,
+        selectedIndex = selectedIndex,
+        summary = summary,
+        enabled = enabled,
+        backdrop = LocalDialogBackdrop.current,
+        showValueOnEnd = true,
+        onSelectedIndexChange = onSelectedIndexChange,
+    )
 }

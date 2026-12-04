@@ -1,6 +1,12 @@
 package com.localtg.ui.hyper
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,6 +76,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -163,9 +170,16 @@ fun SettingsHome(
     HyperPage(title = "设置") { padding, scroll ->
         HyperList(padding, scroll, verticalGap = 14.dp) {
             item("server_card") {
+                val statusOk = isLocal || rttMs != null
+                val statusCol = if (isLocal) scheme.primary else if (rttMs != null) Color(0xFF34C759) else Color(0xFFFF9F0A)
                 SeamlessOrigin(onClick = { onOpenSection("account") }) { trigger ->
-                    SeamlessCard(Modifier.fillMaxWidth(), cornerRadius = 22.5.dp, insideMargin = PaddingValues(16.dp), onClick = trigger) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SeamlessCard(
+                        Modifier.fillMaxWidth(),
+                        cornerRadius = 22.5.dp,
+                        insideMargin = PaddingValues(16.dp),
+                        onClick = trigger,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(
                                     Modifier.size(48.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.14f)),
@@ -178,10 +192,13 @@ fun SettingsHome(
                                         color = scheme.primary,
                                     )
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(cur?.name ?: "本地媒体", style = MiuixTheme.textStyles.headline1, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(Modifier.size(8.dp).clip(CircleShape).background(statusCol))
+                                        Text(cur?.name ?: "本地媒体", style = MiuixTheme.textStyles.headline1, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                     Text(
-                                        if (isLocal) "本机相册与视频" else cur?.user?.takeIf { it.isNotEmpty() }?.let { "@$it · ${cur.host}" } ?: cur?.host.orEmpty(),
+                                        if (isLocal) "本机相册与视频库" else cur?.user?.takeIf { it.isNotEmpty() }?.let { "@$it · ${cur.host}" } ?: cur?.host.orEmpty(),
                                         style = MiuixTheme.textStyles.body2,
                                         color = scheme.onSurfaceVariantSummary,
                                         maxLines = 1,
@@ -191,23 +208,30 @@ fun SettingsHome(
                                 if (rttMs != null) {
                                     val ms = rttMs!!
                                     val badgeColor = when {
-                                        ms < 80 -> Color(0xFF4CAF50)
-                                        ms < 250 -> Color(0xFFFFA726)
-                                        else -> Color(0xFFE53935)
+                                        ms < 80 -> Color(0xFF34C759)
+                                        ms < 250 -> Color(0xFFFF9F0A)
+                                        else -> Color(0xFFFF3B30)
                                     }
                                     Box(Modifier.clip(RoundedCornerShape(50)).background(badgeColor.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
                                         Text("${ms.roundToInt()} ms", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = badgeColor)
                                     }
                                 }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(8.dp))
+                                        .background(scheme.primary.copy(alpha = if (statusOk) 0.10f else 0.06f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        if (isLocal) "本地媒体" else if (session?.baseUrl?.startsWith("https://") == true) "HTTPS 已加密" else "HTTP 未加密",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = scheme.primary,
+                                    )
+                                }
                                 Text(
-                                    if (isLocal) "本地模式" else if (session?.baseUrl?.startsWith("https://") == true) "HTTPS 已加密" else "HTTP 未加密",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = scheme.onSurfaceVariantSummary,
-                                )
-                                Text(
-                                    "${servers.size} 个服务器 · ${servers.count { it.loggedIn }} 个已登录",
+                                    "${servers.size} 个服务器 · ${servers.count { it.loggedIn }} 已登录",
                                     style = MiuixTheme.textStyles.footnote1,
                                     color = scheme.onSurfaceVariantSummary,
                                     modifier = Modifier.weight(1f),
@@ -375,6 +399,7 @@ fun AppearancePage(
                             valueText = "${backProgressSlider.roundToInt()}%",
                             valueRange = 10f..100f,
                             steps = 8,
+                            defaultValue = 90f,
                             onValueChangeFinished = {
                                 c.settings.update { copy(predictiveBackProgress = backProgressSlider.roundToInt()) }
                             },
@@ -525,9 +550,16 @@ fun ThemeAndColorPage(
                 }
             }
 
-            if (settings.monetEnabled) {
-                item("monet") {
-                    HyperGroup(title = "Monet 调色盘与规范") {
+            item("monet") {
+                AnimatedVisibility(
+                    visible = settings.monetEnabled,
+                    enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = .96f),
+                    exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = .96f),
+                ) {
+                    HyperGroup(
+                        title = "Monet 调色盘与规范",
+                        footer = if (settings.monetColorSpec == "2025") "2025 规范适用于柔和彩调、中性、鲜艳和丰富表现，其余调色盘使用 2021 规范。" else null,
+                    ) {
                         HyperDropdownRow(
                             title = "调色盘风格",
                             items = palettes.map { it.label },
@@ -549,24 +581,24 @@ fun ThemeAndColorPage(
     HyperGlassDialog(
         show = customDialogOpen,
         title = "自定义种子色",
-        summary = "拖动 RGB 滑条或输入 HEX 颜色值实时预览",
+        summary = "点选 MIUIX 调色盘或输入 HEX 颜色值实时预览",
         onDismissRequest = {
             onPreviewColor(null)
             customDialogOpen = false
         },
     ) {
-        val cObj = Color(draftColor)
-        var r by remember(draftColor) { mutableStateOf(cObj.red * 255f) }
-        var g by remember(draftColor) { mutableStateOf(cObj.green * 255f) }
-        var b by remember(draftColor) { mutableStateOf(cObj.blue * 255f) }
-
-        fun applyRgb() {
-            val rgb = android.graphics.Color.rgb(r.roundToInt(), g.roundToInt(), b.roundToInt())
-            draftColor = rgb
-            hexInput = String.format("#%06X", rgb and 0xFFFFFF)
-            onPreviewColor(rgb)
-        }
-
+        ColorPalette(
+            color = Color(draftColor),
+            onColorChanged = { picked ->
+                val argb = picked.toArgb() or 0xFF000000.toInt()
+                draftColor = argb
+                hexInput = String.format("#%06X", argb and 0xFFFFFF)
+                onPreviewColor(argb)
+            },
+            showPreview = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(Color(draftColor)).border(1.dp, scheme.outline, CircleShape))
             TextField(
@@ -585,10 +617,6 @@ fun ThemeAndColorPage(
                 modifier = Modifier.weight(1f),
             )
         }
-        Spacer(Modifier.height(8.dp))
-        HyperSliderRow(r, { r = it; applyRgb() }, "红 (R)", r.roundToInt().toString(), 0f..255f)
-        HyperSliderRow(g, { g = it; applyRgb() }, "绿 (G)", g.roundToInt().toString(), 0f..255f)
-        HyperSliderRow(b, { b = it; applyRgb() }, "蓝 (B)", b.roundToInt().toString(), 0f..255f)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HyperButton("取消", { onPreviewColor(null); customDialogOpen = false }, primary = false, modifier = Modifier.weight(1f))

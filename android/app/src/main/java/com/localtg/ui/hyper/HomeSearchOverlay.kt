@@ -99,7 +99,7 @@ import com.kyant.backdrop.shadow.Shadow
 import com.localtg.data.Api
 import com.localtg.data.Dialog
 import com.localtg.data.Item
-import com.localtg.ui.tg.toItem
+import com.localtg.ui.toItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward

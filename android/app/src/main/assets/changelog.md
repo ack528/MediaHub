@@ -6,6 +6,11 @@
 
 ## 手机端 LocalBrowse
 
+### 7.1.0 · 2026-12-04
+- 重构:彻底移除旧版 WebView 前端工程与网页资源、旧版 Telegram 样式库、旧版多 Activity 壳及全部 Material 3 组件依赖，全面切换为与 HyperChanger 完全一致的单 Activity + 100% 原生 Jetpack Compose + MIUIX + Kyant Backdrop + Kyant Shapes 架构。
+- 优化:主界面堆栈升级为支持收回途中有条件复用飞行动画、普通页面 207ms 退场保活与预测性返回实时解模糊的 HyperShell 引擎；全屏查看器与播放器（含滑块、开关、加载环与时间跳转/倍速弹窗）一并迁至纯 MIUIX 与液态玻璃弹窗。
+- 新增:设置下拉项升级为从触发行锚定弹出的液态玻璃菜单（HyperOS Glass / Kyant Backdrop），数值滑条支持点击弹窗直接编辑与恢复默认；自定义主题色弹窗集成 MIUIX 原生 ColorPalette 调色板；首页接入 MIUIX 原生下拉刷新。
+
 ### 7.0.0 · 2026-12-04
 - 重构:手机端主界面与设置体系全面重写为 100% 原生 Jetpack Compose，参照 HyperChanger 采用 MIUIX (HyperOS 4) 与 Kyant Backdrop 液态玻璃引擎，彻底移除 WebView 桥接并直接衔接原生全屏查看器。
 - 新增:HyperOS 4 与 ColorOS 连续曲率双界面风格，以及 Kyant 液态折射玻璃与 MIUIX 原生柔光玻璃双材质切换；顶部采用随滚动渐变的渐进式毛玻璃顶栏与可拖拽阻尼玻璃圆钮。

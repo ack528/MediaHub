@@ -1,8 +1,8 @@
 # 30 · 参照 ColdP/HyperChanger 的原生 Jetpack Compose UI 与动效全面重构设计（LocalBrowse 7.0.0）
 
-> 对应版本：LocalBrowse 7.0.0（`versionCode = 107`）  
+> 对应版本：LocalBrowse 7.0.0 / 7.1.0（`versionCode = 108`）  
 > 核心参考：[ColdP/HyperChanger](https://github.com/ColdP/HyperChanger)  
-> 设计目标：用 100% 原生 Jetpack Compose + MIUIX 0.9.5 + Kyant0 Backdrop 2.0 取代原 WebView 主界面，完整落地 HyperChanger 的视觉规范、双材质体系、5 套底部导航栏、Monet 取色体系及全套物理动效（一镜到底无缝展开、3D 动量预测性返回、渐进式毛玻璃顶栏、搜索浮层形变与 AGSL 动态流光背景）。
+> 设计目标：彻底移除旧版 WebView 前端（`android/web`、`assets/web`）、多 Activity 壳（`TgActivity`/`WebPageActivity`）、`ui.tg` 及全部 `androidx.compose.material3` 依赖，用 **单 Activity（`MainActivity : ComponentActivity()`）+ 100% 原生 Jetpack Compose + MIUIX 0.9.5-rc03 + Kyant0 Backdrop 2.0.1 + Kyant0 Shapes 1.2.0** 重写全套 UI 与查看器/播放器控件。
 
 ---
 

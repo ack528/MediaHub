@@ -14,7 +14,6 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 import com.localtg.data.Api
 import com.localtg.data.Item
-import com.localtg.ui.tg.LocalSettings
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged

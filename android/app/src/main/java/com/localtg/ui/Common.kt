@@ -7,8 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -58,7 +59,7 @@ fun formatSize(b: Long): String = when {
 /** 缩略图左下角的文件名(图片和视频一样):小字(10sp)、单行省略、底部渐变压暗,尽量不占画面。设置里「显示文件名」可关。 */
 @Composable
 fun MediaNameLabel(item: Item, modifier: Modifier = Modifier) {
-    if (!com.localtg.ui.tg.LocalSettings.current.showVideoName) return
+    if (!LocalSettings.current.showVideoName) return
     Box(
         modifier.then(Modifier.fillMaxWidth()).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000))))
             .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 3.dp),
@@ -81,8 +82,8 @@ fun Item.canShowNatively(): Boolean = isVideo || type == "photo" || type == "gif
 fun BrokenTile(text: String, modifier: Modifier = Modifier, compact: Boolean = false) {
     Box(modifier.background(Color(0xFF3A3F47)), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.material3.Icon(
-                com.localtg.ui.tg.TgIcons.Warning, null, tint = Color(0xFFFFB74D),
+            Icon(
+                HeroIcons.Warning, null, tint = Color(0xFFFFB74D),
                 modifier = Modifier.size(if (compact) 22.dp else 34.dp),
             )
             Text(
@@ -111,12 +112,12 @@ fun MediaThumb(item: Item, api: Api, modifier: Modifier = Modifier, loadEnabled:
         if (item.brokenLabel() != null) {
             BrokenTile(item.brokenLabel()!!, Modifier.fillMaxSize(), compact = true)
         } else if (!item.canShowNatively()) {
-            Text(item.ext.uppercase(), Modifier.align(Alignment.Center), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(item.ext.uppercase(), Modifier.align(Alignment.Center), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         } else {
             var failed by androidx.compose.runtime.remember(item.id) { androidx.compose.runtime.mutableStateOf(false) }
             androidx.compose.runtime.LaunchedEffect(loadEnabled) { if (loadEnabled) failed = false } // 快速滑动时被暂停的请求不算失败
             var useOrig by androidx.compose.runtime.remember(item.id) { androidx.compose.runtime.mutableStateOf(false) } // 服务端缩略图失败时退回原图
-            val url = if (item.isVideo) api.posterUrl(item) else if (useOrig) api.fileUrl(item) else api.imageUrl(item, com.localtg.ui.tg.LocalSettings.current.gridThumbWidth)
+            val url = if (item.isVideo) api.posterUrl(item) else if (useOrig) api.fileUrl(item) else api.imageUrl(item, LocalSettings.current.gridThumbWidth)
             val req = ImageRequest.Builder(LocalContext.current)
                 .data(url)
                 .memoryCacheKey(thumbKey(item))
@@ -131,8 +132,8 @@ fun MediaThumb(item: Item, api: Api, modifier: Modifier = Modifier, loadEnabled:
         }
         if (showName) MediaNameLabel(item, Modifier.align(Alignment.BottomStart)) // 以前只有视频显示名称,图片不显示,同一个网格里有的有名字有的没有
         if (item.flags.truncated) { // 不完整的视频(下载中断):角上放个警告图标
-            androidx.compose.material3.Icon(
-                com.localtg.ui.tg.TgIcons.Warning, "文件不完整", tint = Color(0xFFFFB74D),
+            Icon(
+                HeroIcons.Warning, "文件不完整", tint = Color(0xFFFFB74D),
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp),
             )
         }
@@ -140,7 +141,7 @@ fun MediaThumb(item: Item, api: Api, modifier: Modifier = Modifier, loadEnabled:
             Box(
                 Modifier.align(Alignment.TopStart).padding(4.dp).clip(RoundedCornerShape(4.dp))
                     .background(Color(0x99000000)).padding(horizontal = 4.dp, vertical = 1.dp),
-            ) { Text(if (com.localtg.ui.tg.LocalSettings.current.showDuration) "▶ " + formatDuration(item.durationMs) else "▶", color = Color.White, fontSize = 11.sp) }
+            ) { Text(if (LocalSettings.current.showDuration) "▶ " + formatDuration(item.durationMs) else "▶", color = Color.White, fontSize = 11.sp) }
         }
     }
 }

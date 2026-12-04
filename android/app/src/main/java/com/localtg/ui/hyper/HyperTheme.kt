@@ -22,10 +22,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.localtg.data.AppSettings
 import com.localtg.ui.ThemeColors
-import com.localtg.ui.tg.LocalSettings
-import com.localtg.ui.tg.LocalTg
-import com.localtg.ui.tg.TgDark
-import com.localtg.ui.tg.TgLight
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -158,7 +154,7 @@ private fun Int.toHex(): String = String.format("#%06X", this and 0xFFFFFF)
 
 /**
  * 全应用根主题:严格使用 HyperChanger 的 ThemeController(标准浅/深/跟随系统 + Monet 9 调色盘 × 2021/2025 规范),
- * 并同步提供 [LocalHyperStyle]、[LocalHyperGlass] 以及查看器兼容的 [LocalTg] 与 [ThemeColors]。
+ * 并同步提供 [LocalHyperStyle]、[LocalHyperGlass] 与 [ThemeColors]。
  */
 @Composable
 fun HyperTheme(
@@ -221,25 +217,7 @@ fun HyperTheme(
                     accentHex,
                 )
             }
-            val bridgedTg = remember(scheme, isDark) {
-                (if (isDark) TgDark else TgLight).copy(
-                    dark = isDark,
-                    bar = scheme.surface,
-                    barText = scheme.onSurface,
-                    barSub = scheme.onSurfaceVariantSummary,
-                    bg = scheme.surface,
-                    name = scheme.onSurface,
-                    message = scheme.onSurfaceVariantSummary,
-                    divider = scheme.dividerLine,
-                    accent = scheme.primary,
-                    gray = scheme.background,
-                    sheet = scheme.surfaceContainer,
-                    barIconsDark = !isDark,
-                )
-            }
-            CompositionLocalProvider(LocalTg provides bridgedTg) {
-                content()
-            }
+            content()
         }
     }
 }

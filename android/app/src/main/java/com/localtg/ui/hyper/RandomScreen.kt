@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +44,7 @@ import com.localtg.data.friendlyError
 import com.localtg.ui.VideoCache
 import com.localtg.ui.preloadThumb
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.random.Random
@@ -227,7 +227,7 @@ fun RandomScreen(
                         if (loading && error == null) {
                             SeamlessCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(32.dp)) {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(Modifier.size(28.dp), color = scheme.primary)
+                                    InfiniteProgressIndicator(Modifier.size(28.dp), color = scheme.primary)
                                 }
                             }
                         } else {
@@ -280,7 +280,7 @@ fun RandomScreen(
             if (loading && items.isNotEmpty()) {
                 item("more") {
                     Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = scheme.primary)
+                        InfiniteProgressIndicator(Modifier.size(22.dp), color = scheme.primary)
                     }
                 }
             }

@@ -41,14 +41,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import com.localtg.ui.hyper.HyperButton
+import com.localtg.ui.hyper.HyperGlassDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,8 +90,6 @@ import coil3.compose.AsyncImage
 import com.localtg.AppContainer
 import com.localtg.AppLog
 import com.localtg.data.Item
-import com.localtg.ui.tg.LocalSettings
-import com.localtg.ui.tg.TgIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -1065,7 +1062,7 @@ fun VideoPage(
         if (player != null && !blocked && error == null && state != Player.STATE_ENDED && (state == Player.STATE_BUFFERING || !firstFrame)) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 // 网页 Spinner 同款:细圆环、强调色,底下一圈浅色轨道
-                CircularProgressIndicator(Modifier.size(40.dp), color = Vx.Accent, strokeWidth = 3.dp, trackColor = Color(0x33FFFFFF))
+                InfiniteProgressIndicator(Modifier.size(38.dp), color = Vx.Accent)
                 if (loadLine1.isNotEmpty()) {
                     Column(
                         Modifier.padding(top = 14.dp).clip(Vx.RowShape).background(Vx.Overlay).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -1470,13 +1467,21 @@ fun VideoPage(
 
     // ---------------- 对话框
     val p = player
-    when (dialog) {
-        "speed" -> SpeedDialog(speed, { dialog = "" }) { v ->
+    SpeedDialog(
+        show = dialog == "speed",
+        current = speed,
+        onDismiss = { dialog = "" },
+        onSet = { v ->
             speed = v; p?.let { it.playbackParameters = it.playbackParameters.withSpeed(v) }
             AppLog.i("player", "倍速 ${v}x")
-        }
-        "jump" -> JumpDialog(p?.duration ?: 0L, { dialog = "" }) { ms -> p?.seekTo(ms); dialog = "" }
-    }
+        },
+    )
+    JumpDialog(
+        show = dialog == "jump",
+        durationMs = p?.duration ?: 0L,
+        onDismiss = { dialog = "" },
+        onJump = { ms -> p?.seekTo(ms); dialog = "" },
+    )
 }
 
 /** 把 ExoPlayer 的错误翻译成人话:区分下载中断的不完整文件、网络问题、文件已不存在等。 */
@@ -1691,59 +1696,50 @@ private fun SeekBar(player: ExoPlayer, remaining: Boolean, backMs: Long, sensiti
 }
 
 @Composable
-private fun SpeedDialog(current: Float, onDismiss: () -> Unit, onSet: (Float) -> Unit) {
-    var v by remember { mutableFloatStateOf(current) }
-    AlertDialog(
+private fun SpeedDialog(show: Boolean, current: Float, onDismiss: () -> Unit, onSet: (Float) -> Unit) {
+    var v by remember(current, show) { mutableFloatStateOf(current) }
+    HyperGlassDialog(
+        show = show,
+        title = "播放速度  ${"%.2f".format(v)}x",
         onDismissRequest = onDismiss,
-        containerColor = Vx.Overlay, shape = Vx.CardShape, titleContentColor = Vx.Fg, textContentColor = Vx.Fg,
-        title = { Text("播放速度  ${"%.2f".format(v)}x", style = Vx.Title.copy(fontFeatureSettings = "tnum")) },
-        text = {
-            Column {
-                Slider(value = v, onValueChange = { v = (it * 20).roundToInt() / 20f; onSet(v) }, valueRange = 0.25f..4f, colors = vxSliderColors())
-                val presets = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
-                MenuChips(presets.map { "${it}x".replace(".0x", "x") }, presets.indexOfFirst { kotlin.math.abs(it - v) < 0.01f }) { i -> v = presets[i]; onSet(presets[i]) }
-            }
-        },
-        confirmButton = { VxButton("完成", primary = true, onClick = onDismiss) },
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Slider(value = v, onValueChange = { v = (it * 20).roundToInt() / 20f; onSet(v) }, valueRange = 0.25f..4f, colors = vxSliderColors())
+            val presets = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
+            MenuChips(presets.map { "${it}x".replace(".0x", "x") }, presets.indexOfFirst { kotlin.math.abs(it - v) < 0.01f }) { i -> v = presets[i]; onSet(presets[i]) }
+            HyperButton("完成", onDismiss, modifier = Modifier.fillMaxWidth())
+        }
+    }
 }
 
 @Composable
-private fun JumpDialog(durationMs: Long, onDismiss: () -> Unit, onJump: (Long) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    AlertDialog(
+private fun JumpDialog(show: Boolean, durationMs: Long, onDismiss: () -> Unit, onJump: (Long) -> Unit) {
+    var text by remember(show) { mutableStateOf("") }
+    HyperGlassDialog(
+        show = show,
+        title = "跳转到指定时间",
+        summary = "格式 分:秒 或 时:分:秒" + if (durationMs > 0) "，总时长 ${fmt(durationMs)}" else "",
         onDismissRequest = onDismiss,
-        containerColor = Vx.Overlay, shape = Vx.CardShape, titleContentColor = Vx.Fg, textContentColor = Vx.Fg,
-        title = { Text("跳转到指定时间", style = Vx.Title) },
-        text = {
-            Column {
-                // 网页输入框同款:圆角 12dp、次级表面底色、聚焦时强调色描边
-                androidx.compose.material3.OutlinedTextField(
-                    value = text, onValueChange = { text = it.filter { ch -> ch.isDigit() || ch == ':' } }, singleLine = true,
-                    placeholder = { Text("例如 12:30 或 1:02:30", color = Vx.Muted, style = Vx.Body) },
-                    textStyle = Vx.Body.copy(color = Vx.Fg, fontFeatureSettings = "tnum"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Vx.Accent, unfocusedBorderColor = Color.Transparent, cursorColor = Vx.Accent,
-                        focusedContainerColor = Vx.Surface2, unfocusedContainerColor = Vx.Surface2,
-                    ),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                Text(
-                    "格式 分:秒 或 时:分:秒" + if (durationMs > 0) ",总时长 ${fmt(durationMs)}" else "",
-                    color = Vx.Muted, style = Vx.Small, modifier = Modifier.padding(top = 8.dp),
-                )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            TextField(
+                value = text,
+                onValueChange = { text = it.filter { ch -> ch.isDigit() || ch == ':' } },
+                label = "例如 12:30 或 1:02:30",
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HyperButton("取消", onDismiss, primary = false, modifier = Modifier.weight(1f))
+                HyperButton("跳转", {
+                    val parts = text.split(':').mapNotNull { it.toLongOrNull() }
+                    val sec = when (parts.size) { 1 -> parts[0]; 2 -> parts[0] * 60 + parts[1]; 3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]; else -> -1L }
+                    if (sec >= 0) onJump((sec * 1000).coerceAtMost(if (durationMs > 0) durationMs else Long.MAX_VALUE))
+                }, modifier = Modifier.weight(1f))
             }
-        },
-        confirmButton = {
-            VxButton("跳转", primary = true) {
-                val parts = text.split(':').mapNotNull { it.toLongOrNull() }
-                val sec = when (parts.size) { 1 -> parts[0]; 2 -> parts[0] * 60 + parts[1]; 3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]; else -> -1L }
-                if (sec >= 0) onJump((sec * 1000).coerceAtMost(if (durationMs > 0) durationMs else Long.MAX_VALUE))
-            }
-        },
-        dismissButton = { VxButton("取消", onClick = onDismiss) },
-    )
+        }
+    }
 }
 
 /**

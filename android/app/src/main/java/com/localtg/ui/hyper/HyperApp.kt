@@ -1,7 +1,5 @@
 package com.localtg.ui.hyper
 
-import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,10 +7,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,18 +21,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Casino
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +33,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,25 +45,29 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.shapes.RoundedRectangle
 import com.localtg.AppContainer
 import com.localtg.AppLog
 import com.localtg.data.LocalMedia
 import com.localtg.ui.ViewerNavHost
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Settings
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.roundToInt
 
 sealed interface HyperRoute {
     val key: String
@@ -109,18 +100,17 @@ sealed interface HyperRoute {
 private data class StackedPage(
     val seq: Int,
     val route: HyperRoute,
+    val stackIndex: Int,
     val seamlessEntry: SeamlessEntry?,
 )
 
 /**
- * LocalBrowse 7.0.0 原生 Compose 主入口(严格对齐 ColdP/HyperChanger 单 Activity 架构):
- *  - HyperTheme (MIUIX ThemeController + Monet 9 调色盘 + 10 莫兰迪预设);
- *  - 原生 ViewerNavHost(从任意缩略图 Hero 展开/收回);
- *  - 登录引导页 <-> 主界面 560ms 模糊滑入转场;
- *  - 主界面 3 Tab + 5 套风格底部导航栏 + 搜索浮层形变 + 一镜到底堆栈导航 + 3D 动量预测性返回。
+ * 严格对齐 ColdP/HyperChanger MainActivity.Root:
+ *  - 单 Activity 内托管 HyperTheme、ViewerNavHost、OOBE <-> Shell 560ms 模糊滑入转场、崩溃提示弹窗；
+ *  - 无 WebView、无多 Activity、无 Material3。
  */
 @Composable
-fun HyperApp(c: AppContainer) {
+fun HyperRoot(c: AppContainer) {
     val ctx = LocalContext.current
     val settings by c.settings.state.collectAsState()
     val loaded by c.session.loaded.collectAsState()
@@ -187,19 +177,24 @@ fun HyperApp(c: AppContainer) {
                                 fadeOut(tween(360)) + scaleOut(tween(460), targetScale = 0.975f))
                     }
                 },
-                label = "oobeMainTransition",
+                label = "oobeRootTransition",
                 modifier = Modifier.fillMaxSize().background(surface),
             ) { oobeVisible ->
-                val blurDp by animateDpAsState(
-                    targetValue = if (transition.currentState == transition.targetState) 0.dp else 14.dp,
-                    animationSpec = tween(320),
-                    label = "rootTransitionBlur",
-                )
-                Box(Modifier.fillMaxSize().then(if (blurDp > 0.2.dp) Modifier.blur(blurDp) else Modifier)) {
+                val rootBlurRadius by transition.animateFloat(
+                    transitionSpec = { tween(560, easing = FastOutSlowInEasing) },
+                    label = "oobeRootBlur",
+                ) { state ->
+                    if (showOobe) {
+                        if (state == EnterExitState.PostExit) 14f else 0f
+                    } else {
+                        if (state == EnterExitState.PreEnter) 14f else 0f
+                    }
+                }
+                Box(Modifier.fillMaxSize().then(if (rootBlurRadius > 0.1f) Modifier.blur(rootBlurRadius.dp) else Modifier)) {
                     if (oobeVisible) {
                         OnboardingScreen(c = c, requestMediaPermission = requestMediaPermission)
                     } else {
-                        HyperMainShell(
+                        HyperShell(
                             c = c,
                             openViewer = openViewer,
                             onPreviewColor = { previewColor = it },
@@ -243,27 +238,34 @@ fun HyperApp(c: AppContainer) {
     }
 }
 
+/**
+ * 严格对齐 ColdP/HyperChanger MainActivity.Shell:
+ *  - pageStack + closingOverlays + ordinaryClosingIndex (207ms 退场保活);
+ *  - 收回途中再次点击同源卡片直接复用飞行中的 SeamlessEntry;
+ *  - 底层缩放至 0.91f + 26dp 连续圆角 + 18dp 实时模糊 + 压暗;
+ *  - 普通页面支持 3D 动量预测性返回与底层实时解模糊 (12dp -> 4dp, 252ms 收尾);
+ *  - 监听 viewerLocate 实现查看器内「在文件夹中定位」原生路由压栈。
+ */
 @Composable
-private fun HyperMainShell(
+private fun HyperShell(
     c: AppContainer,
     openViewer: (Int) -> Unit,
     onPreviewColor: (Int?) -> Unit,
 ) {
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by c.settings.state.collectAsState()
     val scheme = MiuixTheme.colorScheme
-    val seamlessNav = remember { SeamlessNavigationState() }
+    val seamless = remember { SeamlessNavigationState() }
     val pageStack = remember { mutableStateListOf<StackedPage>() }
-    val closingEntries = remember { mutableStateListOf<StackedPage>() }
+    val closingOverlays = remember { mutableStateListOf<StackedPage>() }
     var nextSeq by remember { mutableIntStateOf(1) }
+    var ordinaryClosingIndex by remember { mutableIntStateOf(-1) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchMounted by remember { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
     var searchAnchor by remember { mutableStateOf(Rect.Zero) }
     var searchProgress by remember { mutableFloatStateOf(0f) }
-
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
 
     val tabs = remember {
@@ -275,22 +277,82 @@ private fun HyperMainShell(
     }
 
     fun pushRoute(route: HyperRoute) {
-        val entry = seamlessNav.createEntry(enabled = settings.sharedViewAnimation)
-        if (entry != null) entry.launch(scope)
-        pageStack.add(StackedPage(nextSeq++, route, entry))
+        if (ordinaryClosingIndex != -1) return
+        val nextIndex = pageStack.size
+        val reopen = closingOverlays.lastOrNull { it.stackIndex == nextIndex && it.route.key == route.key }
+        if (reopen != null) {
+            closingOverlays.remove(reopen)
+            seamless.pendingSource?.let { reopen.seamlessEntry?.source = it }
+            val reEntry = reopen.seamlessEntry
+            if (reEntry != null) {
+                seamless.entries[nextIndex] = reEntry
+                reEntry.launch(scope)
+            }
+            pageStack.add(StackedPage(reopen.seq, route, nextIndex, reEntry))
+            return
+        }
+        val created = seamless.createEntry(enabled = settings.sharedViewAnimation)
+        if (created != null) {
+            seamless.entries[nextIndex] = created
+            created.launch(scope)
+        }
+        pageStack.add(StackedPage(nextSeq++, route, nextIndex, created))
     }
 
     fun popRoute() {
-        val top = pageStack.lastOrNull() ?: return
-        pageStack.removeAt(pageStack.lastIndex)
-        if (top.seamlessEntry != null) {
-            closingEntries.add(top)
-            top.seamlessEntry.close(scope) {
-                closingEntries.removeAll { it.seq == top.seq }
+        if (ordinaryClosingIndex != -1 || pageStack.isEmpty()) return
+        val topIndex = pageStack.lastIndex
+        val top = pageStack[topIndex]
+        val entry = seamless.entries.remove(topIndex) ?: top.seamlessEntry
+        if (entry != null) {
+            pageStack.removeAt(topIndex)
+            closingOverlays.add(top)
+            val velocity = if (entry.gesturing) entry.releaseVelocity else 0f
+            entry.close(scope, initialVelocity = velocity) { finished ->
+                closingOverlays.removeAll { it.seamlessEntry === finished || it.seq == top.seq }
+            }
+        } else {
+            ordinaryClosingIndex = topIndex
+            scope.launch {
+                try {
+                    delay(207)
+                    if (pageStack.isNotEmpty()) pageStack.removeAt(pageStack.lastIndex)
+                } finally {
+                    ordinaryClosingIndex = -1
+                }
             }
         }
     }
 
+    // 响应查看器内「在文件夹中定位」
+    val locate by c.viewerLocate.collectAsState()
+    LaunchedEffect(locate) {
+        val target = locate ?: return@LaunchedEffect
+        c.viewerLocate.value = null
+        pushRoute(HyperRoute.FolderDetail(target.first, focusItemId = target.second))
+    }
+
+    val topPage = pageStack.lastOrNull()
+    val topSeamlessEntry = topPage?.let { seamless.entries[pageStack.lastIndex] ?: it.seamlessEntry }
+    val maxBackProgress = settings.predictiveBackProgress.coerceIn(10, 100) / 100f
+    val backState = rememberMomentumPredictiveBack(
+        enabled = topPage != null && settings.predictiveBackEnabled && topSeamlessEntry == null && ordinaryClosingIndex == -1,
+        maxProgress = maxBackProgress,
+        onBack = ::popRoute,
+    )
+    LaunchedEffect(pageStack.size) {
+        if (pageStack.isNotEmpty()) backState.reset()
+    }
+    BackHandler(
+        enabled = topPage != null && (ordinaryClosingIndex != -1 || !settings.predictiveBackEnabled),
+        onBack = ::popRoute,
+    )
+    SeamlessPredictiveBack(
+        entry = topSeamlessEntry,
+        enabled = topPage != null && settings.predictiveBackEnabled && ordinaryClosingIndex == -1,
+        maxProgress = maxBackProgress,
+        onBack = ::popRoute,
+    )
     BackHandler(enabled = pageStack.isEmpty() && selectedTab != 0 && !searchMounted) {
         selectedTab = 0
     }
@@ -306,58 +368,52 @@ private fun HyperMainShell(
         drawContent()
     }
 
-    // 计算底层 Tab 容器因压栈页面产生的联动缩放/圆角/模糊(严格对齐 HyperChanger)
-    val topPage = pageStack.lastOrNull()
-    val activeSeamless = topPage?.seamlessEntry
-    val topEnterAnim = remember { Animatable(0f) }
-    LaunchedEffect(pageStack.size) {
-        if (pageStack.isNotEmpty() && topPage?.seamlessEntry == null) {
-            topEnterAnim.snapTo(0f)
-            topEnterAnim.animateTo(1f, tween(252, easing = FastOutSlowInEasing))
-        } else if (pageStack.isEmpty()) {
-            topEnterAnim.snapTo(0f)
-        }
-    }
-
-    val baseScaleTarget = when {
-        pageStack.isEmpty() && closingEntries.isEmpty() -> 1f
-        activeSeamless != null -> 1f - 0.09f * activeSeamless.progress.value.coerceIn(0f, 1f)
-        closingEntries.isNotEmpty() -> {
-            val cEntry = closingEntries.last().seamlessEntry
-            1f - 0.09f * (cEntry?.progress?.value ?: 0f)
-        }
-        else -> 0.94f
-    }
-    val baseBlurTarget = when {
-        pageStack.isEmpty() && closingEntries.isEmpty() -> 0f
-        activeSeamless != null -> 18f * activeSeamless.progress.value.coerceIn(0f, 1f)
-        closingEntries.isNotEmpty() -> {
-            val cEntry = closingEntries.last().seamlessEntry
-            18f * (cEntry?.progress?.value ?: 0f)
-        }
-        else -> 12f
-    }
+    val rootSeamlessProgress = maxOf(
+        pageStack.firstOrNull()?.seamlessEntry?.progress?.value ?: 0f,
+        closingOverlays.filter { it.stackIndex == 0 }.maxOfOrNull { it.seamlessEntry?.progress?.value ?: 0f } ?: 0f,
+    ).coerceIn(0f, 1f)
+    val hasRootSeamless = pageStack.firstOrNull()?.seamlessEntry != null || closingOverlays.any { it.stackIndex == 0 }
+    val gestureBlur = 12f - 8f * (backState.gestureProgress / maxBackProgress).coerceIn(0f, 1f)
+    val revealingBase = topPage == null || ordinaryClosingIndex == 0
+    val ordinaryBaseCoveredBlur by animateFloatAsState(
+        targetValue = when {
+            revealingBase -> 0f
+            backState.isSwiping && pageStack.size == 1 -> gestureBlur
+            else -> 12f
+        },
+        animationSpec = when {
+            revealingBase -> tween(252, easing = FastOutSlowInEasing)
+            backState.isSwiping && pageStack.size == 1 -> snap()
+            else -> tween(252, easing = FastOutSlowInEasing)
+        },
+        label = "basePageCoveredBlur",
+    )
+    val isDarkSurface = scheme.surface.luminance() < 0.5f
+    val baseCoveredBlur = if (hasRootSeamless) 18f * rootSeamlessProgress else ordinaryBaseCoveredBlur
+    val baseScale = if (hasRootSeamless) 1f - 0.09f * rootSeamlessProgress else 1f
+    val baseCorner = if (hasRootSeamless) (26f * rootSeamlessProgress).dp else 0.dp
+    val rootBackdropColor = if (isDarkSurface) Color.Black else Color(0xFFE8E8ED)
 
     CompositionLocalProvider(
-        LocalSeamlessNavigation provides seamlessNav,
+        LocalSeamlessNavigation provides seamless,
         LocalSeamlessLevel provides 0,
         LocalBottomNavPadding provides bottomPad,
     ) {
-        seamlessNav.setLevelScale(0, baseScaleTarget)
+        seamless.setLevelScale(0, baseScale)
         Box(
             Modifier.fillMaxSize()
-                .background(scheme.surface)
-                .onGloballyPositioned { seamlessNav.rootCoordinates = it }
-                .onSizeChanged { rootSize = it },
+                .background(if (hasRootSeamless && rootSeamlessProgress > 0.005f) rootBackdropColor else scheme.surface)
+                .onSizeChanged { rootSize = it }
+                .onGloballyPositioned { seamless.rootCoordinates = it },
         ) {
-            // 底层：3 个主 Tab + 底部导航栏
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
-                        scaleX = baseScaleTarget
-                        scaleY = baseScaleTarget
+                        scaleX = baseScale
+                        scaleY = baseScale
                     }
-                    .then(if (baseBlurTarget > 0.2f) Modifier.blur(baseBlurTarget.dp) else Modifier),
+                    .then(if (baseCorner > 0.5.dp) Modifier.clip(RoundedRectangle(baseCorner)) else Modifier)
+                    .then(if (baseCoveredBlur > 0.05f) Modifier.blur(baseCoveredBlur.dp) else Modifier),
             ) {
                 Box(
                     Modifier.fillMaxSize()
@@ -367,53 +423,54 @@ private fun HyperMainShell(
                     AnimatedContent(
                         targetState = selectedTab,
                         transitionSpec = {
-                            val dir = if (targetState > initialState) 1 else -1
+                            val dir = if (targetState >= initialState) 1 else -1
                             (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { dir * it / 7 } +
                                 fadeIn(tween(210)) + scaleIn(tween(280), initialScale = 0.985f)) togetherWith
                                 (slideOutHorizontally(tween(230, easing = FastOutSlowInEasing)) { -dir * it / 3 } +
                                     fadeOut(tween(180)) + scaleOut(tween(230), targetScale = 0.975f))
                         },
-                        label = "tabSwitch",
-                        modifier = Modifier.fillMaxSize(),
-                    ) { tabIdx ->
-                        when (tabIdx) {
-                            0 -> FoldersScreen(
-                                c = c,
-                                activeTab = selectedTab == 0 && pageStack.isEmpty(),
-                                searchMounted = searchMounted,
-                                searchExpanded = searchExpanded,
-                                searchAnchor = searchAnchor,
-                                onSearchExpandedChange = { searchExpanded = it },
-                                onSearchClosed = { searchMounted = false },
-                                onSearchProgress = { searchProgress = it },
-                                onOpenDialog = { dlg ->
-                                    pushRoute(HyperRoute.FolderDetail(dlg.id, dlg.title))
-                                },
-                                onOpenRandom = { lbl, roots ->
-                                    pushRoute(HyperRoute.Random(lbl, roots))
-                                },
-                                onOpenViewerItem = { items, idx, _ ->
-                                    c.viewerFeed = buildSearchViewerFeed(c, "", "photo,video,gif", null, null, items)
-                                    openViewer(idx)
-                                },
-                                onLocateInDialog = { dlgId, itemId ->
-                                    pushRoute(HyperRoute.FolderDetail(dlgId, focusItemId = itemId))
-                                },
-                            )
-                            1 -> RandomScreen(
-                                c = c,
-                                asTab = true,
-                                onOpenViewer = openViewer,
-                            )
-                            else -> SettingsHome(
-                                c = c,
-                                onOpenSection = { section -> pushRoute(HyperRoute.Settings(section)) },
-                            )
+                        label = "mainTabNavigation",
+                        modifier = Modifier.fillMaxSize().background(scheme.surface),
+                    ) { currentTab ->
+                        val tabBlurRadius by transition.animateFloat(
+                            transitionSpec = { tween(280, easing = FastOutSlowInEasing) },
+                            label = "mainTabBlur",
+                        ) { state -> if (state == EnterExitState.Visible) 0f else 12f }
+                        Box(Modifier.fillMaxSize().then(if (tabBlurRadius > 0.1f) Modifier.blur(tabBlurRadius.dp) else Modifier)) {
+                            when (currentTab) {
+                                0 -> FoldersScreen(
+                                    c = c,
+                                    activeTab = selectedTab == 0 && pageStack.isEmpty(),
+                                    searchMounted = searchMounted,
+                                    searchExpanded = searchExpanded,
+                                    searchAnchor = searchAnchor,
+                                    onSearchExpandedChange = { searchExpanded = it },
+                                    onSearchClosed = { searchMounted = false },
+                                    onSearchProgress = { searchProgress = it },
+                                    onOpenDialog = { dlg -> pushRoute(HyperRoute.FolderDetail(dlg.id, dlg.title)) },
+                                    onOpenRandom = { lbl, roots -> pushRoute(HyperRoute.Random(lbl, roots)) },
+                                    onOpenViewerItem = { items, idx, _ ->
+                                        c.viewerFeed = buildSearchViewerFeed(c, "", "photo,video,gif", null, null, items)
+                                        openViewer(idx)
+                                    },
+                                    onLocateInDialog = { dlgId, itemId ->
+                                        pushRoute(HyperRoute.FolderDetail(dlgId, focusItemId = itemId))
+                                    },
+                                )
+                                1 -> RandomScreen(
+                                    c = c,
+                                    asTab = true,
+                                    onOpenViewer = openViewer,
+                                )
+                                else -> SettingsHome(
+                                    c = c,
+                                    onOpenSection = { section -> pushRoute(HyperRoute.Settings(section)) },
+                                )
+                            }
                         }
                     }
                 }
 
-                // 底部导航栏置于 backdrop 兄弟层(绝不形成 RenderNode 循环)
                 CompositionLocalProvider(LocalHyperMiuixBackdrop provides tabMiuixBackdrop) {
                     Box(Modifier.align(Alignment.BottomCenter)) {
                         HyperBottomBar(
@@ -436,41 +493,34 @@ private fun HyperMainShell(
                 }
             }
 
-            // 压栈页面(含正打开页与正在收回的一镜到底页面)
-            val allOverlayPages = remember(pageStack.toList(), closingEntries.toList()) {
-                (pageStack + closingEntries).distinctBy { it.seq }
+            // 仅渲染栈顶与次顶页面(保活滚动位置)及正在收回的一镜到底页面
+            val topIdx = pageStack.lastIndex
+            val visibleStack = remember(pageStack.toList(), closingOverlays.toList()) {
+                val active = pageStack.filterIndexed { i, _ -> i >= topIdx - 1 }
+                (active + closingOverlays).distinctBy { it.seq }
             }
-            allOverlayPages.forEachIndexed { idx, stacked ->
+            visibleStack.forEach { stacked ->
                 key(stacked.seq) {
-                    val isTop = idx == allOverlayPages.lastIndex && stacked in pageStack
-                    val level = idx + 1
-                    val covered = pageStack.indexOfFirst { it.seq == stacked.seq }.let { pos ->
-                        pos in 0 until pageStack.lastIndex
+                    val stackPos = pageStack.indexOfFirst { it.seq == stacked.seq }
+                    val isTop = stackPos == topIdx && stacked.seq !in closingOverlays.map { it.seq }
+                    val isCovered = stackPos in 0 until topIdx
+                    val coveringEntry = if (isCovered) pageStack.lastOrNull()?.seamlessEntry else null
+                    val cScale = when {
+                        coveringEntry != null -> 1f - 0.09f * coveringEntry.progress.value
+                        isCovered -> 0.94f
+                        else -> 1f
                     }
-                    val coveredByEntry = if (covered) pageStack.lastOrNull()?.seamlessEntry else null
-                    val cScale = if (coveredByEntry != null) 1f - 0.09f * coveredByEntry.progress.value else if (covered) 0.94f else 1f
-                    val cBlur = if (coveredByEntry != null) 18f * coveredByEntry.progress.value else if (covered) 12f else 0f
-                    val cCorner = if (coveredByEntry != null) 26f * coveredByEntry.progress.value else 0f
-                    val cDim = if (coveredByEntry != null) 0.16f * coveredByEntry.progress.value else 0f
-
-                    val momentumState = rememberMomentumPredictiveBack(
-                        enabled = isTop && stacked.seamlessEntry == null && settings.predictiveBackEnabled,
-                        onBack = ::popRoute,
-                        maxProgress = (settings.predictiveBackProgress.coerceIn(10, 100) / 100f),
-                    )
-                    if (stacked.seamlessEntry != null) {
-                        SeamlessPredictiveBack(
-                            entry = stacked.seamlessEntry,
-                            enabled = isTop && settings.predictiveBackEnabled,
-                            maxProgress = (settings.predictiveBackProgress.coerceIn(10, 100) / 100f),
-                            onBack = ::popRoute,
-                        )
-                    } else if (isTop) {
-                        BackHandler(enabled = !settings.predictiveBackEnabled, onBack = ::popRoute)
+                    val cBlur = when {
+                        coveringEntry != null -> 18f * coveringEntry.progress.value
+                        isCovered -> if (backState.isSwiping) gestureBlur else 12f
+                        else -> 0f
                     }
+                    val cCorner = if (coveringEntry != null) 26f * coveringEntry.progress.value else 0f
+                    val cDim = if (coveringEntry != null) (if (isDarkSurface) 0.36f else 0.14f) * coveringEntry.progress.value else 0f
+                    val level = (stackPos + 1).coerceAtLeast(1)
 
                     CompositionLocalProvider(LocalSeamlessLevel provides level) {
-                        seamlessNav.setLevelScale(level, cScale)
+                        seamless.setLevelScale(level, cScale)
                         if (stacked.seamlessEntry != null) {
                             SeamlessPageFrame(
                                 entry = stacked.seamlessEntry,
@@ -490,18 +540,30 @@ private fun HyperMainShell(
                                 )
                             }
                         } else {
-                            val slideProgress = if (isTop) topEnterAnim.value else 1f
+                            val enterAnim = remember { Animatable(if (isTop) 0f else 1f) }
+                            LaunchedEffect(stacked.seq) {
+                                if (enterAnim.value < 1f) {
+                                    enterAnim.animateTo(1f, tween(252, easing = FastOutSlowInEasing))
+                                }
+                            }
+                            val isLeaving = ordinaryClosingIndex == stackPos
+                            val exitAnim by animateFloatAsState(
+                                targetValue = if (isLeaving) 0f else 1f,
+                                animationSpec = tween(207, easing = FastOutSlowInEasing),
+                                label = "ordinaryExit",
+                            )
+                            val p = if (isLeaving) exitAnim else enterAnim.value
                             Box(
                                 Modifier.fillMaxSize()
-                                    .then(if (isTop) Modifier.momentumBackTransform(momentumState) else Modifier)
+                                    .then(if (isTop) Modifier.momentumBackTransform(backState) else Modifier)
                                     .graphicsLayer {
                                         val w = rootSize.width.toFloat().coerceAtLeast(1f)
-                                        translationX = if (isTop) (1f - slideProgress) * w * 0.28f else 0f
-                                        alpha = if (isTop) slideProgress.coerceIn(0f, 1f) else 1f
+                                        translationX = (1f - p) * w * 0.28f
+                                        alpha = p.coerceIn(0f, 1f)
                                         scaleX = cScale
                                         scaleY = cScale
                                     }
-                                    .then(if (cBlur > 0.2f) Modifier.blur(cBlur.dp) else Modifier)
+                                    .then(if (cBlur > 0.1f) Modifier.blur(cBlur.dp) else Modifier)
                                     .background(scheme.surface),
                             ) {
                                 RouteScreenContent(

@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +71,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -321,7 +322,7 @@ private fun SpeedResultCard(
                 Text("%.1f Mbps".format(now), style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold, color = scheme.primary)
                 Text("平均 %.1f Mbps · 已测 %d / %d 秒".format(avg, elapsedMs / 1000, secs), style = MiuixTheme.textStyles.footnote1, color = scheme.onSurfaceVariantSummary)
                 LinearProgressIndicator(
-                    progress = { (elapsedMs / (secs * 1000f)).coerceIn(0f, 1f) },
+                    progress = (elapsedMs / (secs * 1000f)).coerceIn(0f, 1f),
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
@@ -393,8 +394,8 @@ fun StorageSettingsPage(c: AppContainer, onBack: () -> Unit, onRestart: () -> Un
                                     Text("${formatSize(u)} / ${formatSize(q)}", style = MiuixTheme.textStyles.footnote1, color = scheme.onSurfaceVariantSummary)
                                 }
                                 LinearProgressIndicator(
-                                    progress = { (u.toFloat() / q.toFloat()).coerceIn(0f, 1f) },
-                                    color = col,
+                                    progress = (u.toFloat() / q.toFloat()).coerceIn(0f, 1f),
+                                    colors = ProgressIndicatorDefaults.progressIndicatorColors(foregroundColor = col),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -419,7 +420,7 @@ fun StorageSettingsPage(c: AppContainer, onBack: () -> Unit, onRestart: () -> Un
                         scope.launch(Dispatchers.IO) {
                             val l = SingletonImageLoader.get(ctx)
                             l.diskCache?.clear(); l.memoryCache?.clear()
-                            com.localtg.web.WebMedia.clear(ctx)
+                            java.io.File(ctx.cacheDir, "web-thumbs").deleteRecursively()
                             tick++
                         }
                     }
@@ -430,7 +431,7 @@ fun StorageSettingsPage(c: AppContainer, onBack: () -> Unit, onRestart: () -> Un
                         scope.launch(Dispatchers.IO) {
                             val l = SingletonImageLoader.get(ctx)
                             l.diskCache?.clear(); l.memoryCache?.clear()
-                            com.localtg.web.WebMedia.clear(ctx)
+                            java.io.File(ctx.cacheDir, "web-thumbs").deleteRecursively()
                             VideoCache.clear(ctx)
                             CacheBudget.dir(ctx, CacheBudget.Kind.Api).listFiles()?.forEach { it.delete() }
                             tick++
@@ -823,7 +824,7 @@ fun LogViewPage(onBack: () -> Unit) {
             if (text == null) {
                 item("loading") {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = scheme.primary)
+                        InfiniteProgressIndicator(Modifier.size(24.dp), color = scheme.primary)
                     }
                 }
             } else {
@@ -958,7 +959,7 @@ fun AboutPage(c: AppContainer, onBack: () -> Unit) {
                     if (dlState.progress in 0..99) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("正在下载 v${dlState.version} (${dlState.progress}%)", style = MiuixTheme.textStyles.body2, color = scheme.onSurface)
-                            LinearProgressIndicator(progress = { dlState.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(progress = dlState.progress / 100f, modifier = Modifier.fillMaxWidth())
                         }
                         HyperDivider()
                     }

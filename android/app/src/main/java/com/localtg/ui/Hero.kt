@@ -53,10 +53,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.graphics.luminance
 import com.localtg.AppContainer
 import com.localtg.AppLog
 import com.localtg.data.Item
-import com.localtg.ui.tg.LocalSettings
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -179,10 +180,8 @@ val LocalViewerClosing = compositionLocalOf { false }
 fun Modifier.heroSource(id: String, corner: Dp = 0.dp): Modifier {
     val h = LocalHero.current ?: return this
     val c = with(LocalDensity.current) { corner.toPx() }
-    // 列表铺在半透明的玻璃顶栏 / 底栏下面:被它们盖住的那截不算"看得见",打开动画从顶栏下沿开始展开,不会盖住标题栏
-    val ins = com.localtg.ui.tg.LocalBarInsets.current
-    val barTop = with(LocalDensity.current) { ins.calculateTopPadding().toPx() }
-    val barBottom = with(LocalDensity.current) { ins.calculateBottomPadding().toPx() }
+    val barTop = 0f
+    val barBottom = 0f
     DisposableEffect(h, id) { onDispose { h.bounds.remove(id) } }
     return this
         .onGloballyPositioned { lc ->
@@ -455,7 +454,7 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
         }
 
         // ---- 背景:列表跟着进度退后(缩小 + 模糊),返回 / 拖拽时恢复;完全收起时不加任何效果
-        val pageBg = com.localtg.ui.tg.LocalTg.current.bg
+        val pageBg = MiuixTheme.colorScheme.surface
         val backdrop = remember { BackdropSpec() }
         Box(
             Modifier.fillMaxSize().drawBehind { drawBackdrop(backdrop, 1f - BG_SCALE * bgFactor(hero, full.height), pageBg) }.graphicsLayer {
@@ -499,7 +498,8 @@ fun ViewerNavHost(c: AppContainer, onClosed: (Item?) -> Unit = {}, beforeFinish:
 
         if (index >= 0) {
             // 查看器是黑底:打开期间状态栏 / 导航栏图标用浅色;开始收回就换回主题的颜色(白天主题的顶栏是白色,图标要深色)
-            com.localtg.ui.tg.BarIconsEffect(if (hero.phase == HeroState.Phase.Closing) com.localtg.ui.tg.LocalTg.current.barIconsDark else false)
+            val barIconsDark = MiuixTheme.colorScheme.surface.luminance() >= 0.5f
+            BarIconsEffect(if (hero.phase == HeroState.Phase.Closing) barIconsDark else false)
             // 系统的预测性返回(Android 14+、支持的系统才有进度):整个查看器跟着缩小;很多 ROM 只在松手时发返回,这时直接收回
             PredictiveBackHandler(enabled = true) { progress ->
                 try {

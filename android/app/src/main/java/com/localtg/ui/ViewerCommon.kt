@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.webkit.MimeTypeMap
 import android.widget.Toast
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,11 +16,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.localtg.AppContainer
 import com.localtg.AppLog
 import com.localtg.data.Item
+import com.localtg.ui.hyper.HyperButton
+import com.localtg.ui.hyper.HyperGlassDialog
+import com.localtg.ui.hyper.HyperMediaEvents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,24 +61,32 @@ internal fun CommonFileRows(c: AppContainer, item: Item, onClose: () -> Unit, on
     // 管理员账号:删除 = 服务端移进回收区(可在电脑上的管理程序里还原)
     var confirmDelete by remember { mutableStateOf(false) }
     if (!c.isLocal && c.api.caps.phoneDelete) MenuRow("删除", arrow = false) { confirmDelete = true }
-    if (confirmDelete) androidx.compose.material3.AlertDialog(
+    HyperGlassDialog(
+        show = confirmDelete,
+        title = "删除这个文件?",
+        summary = "「${item.name}」会被移到服务器所在盘的回收区,之后可以在电脑上的管理程序里还原。",
         onDismissRequest = { confirmDelete = false },
-        title = { Text("删除这个文件?") },
-        text = { Text("「${item.name}」会被移到服务器所在盘的回收区,之后可以在电脑上的管理程序里还原。") },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = {
-                confirmDelete = false; onClose()
-                scope.launch {
-                    val ok = runCatching { c.api.deleteMedia(listOf(item.id)) }
-                    ok.onSuccess { r ->
-                        com.localtg.web.WebBridge.notifyDeleted(r["ids"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList())
-                        Toast.makeText(ctx, "已移到回收区", Toast.LENGTH_SHORT).show(); onBack()
-                    }.onFailure { Toast.makeText(ctx, "删除失败:" + com.localtg.data.friendlyError(it), Toast.LENGTH_LONG).show() }
-                }
-            }) { Text("删除") }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
-    )
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HyperButton("取消", { confirmDelete = false }, primary = false, modifier = Modifier.weight(1f))
+            HyperButton(
+                "删除",
+                {
+                    confirmDelete = false; onClose()
+                    scope.launch {
+                        val ok = runCatching { c.api.deleteMedia(listOf(item.id)) }
+                        ok.onSuccess { r ->
+                            val ids = r["ids"]?.jsonArray?.map { it.jsonPrimitive.content } ?: listOf(item.id)
+                            HyperMediaEvents.notify(ids)
+                            Toast.makeText(ctx, "已移到回收区", Toast.LENGTH_SHORT).show(); onBack()
+                        }.onFailure { Toast.makeText(ctx, "删除失败:" + com.localtg.data.friendlyError(it), Toast.LENGTH_LONG).show() }
+                    }
+                },
+                danger = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
 }
 
 /** 「信息」开头的通用几行:名称、所在文件夹、大小、时间。之后各自接图片 / 视频特有的内容。 */
@@ -96,11 +111,7 @@ internal fun CommonInfoRows(c: AppContainer, item: Item, size: String = "${forma
 private fun locateInFolder(ctx: Context, c: AppContainer, item: Item, onBack: () -> Unit) {
     if (c.viewerFeed.originDialogId == item.dialogId) { onBack(); return }
     onBack()
-    val route = JsonObject(mapOf(
-        "name" to JsonPrimitive("chat"),
-        "params" to JsonObject(mapOf("id" to JsonPrimitive(item.dialogId), "focus" to JsonPrimitive(item.id))),
-    ))
-    com.localtg.WebPageActivity.start(ctx, route)
+    c.viewerLocate.value = item.dialogId to item.id
 }
 
 /** 分享:先把原文件下载到缓存(cache/shared/media/,每次分享前清空),再交给系统分享面板。 */

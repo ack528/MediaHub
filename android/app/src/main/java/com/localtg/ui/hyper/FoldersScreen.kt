@@ -29,10 +29,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Casino
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.kyant.shapes.Capsule
 import com.localtg.AppContainer
 import com.localtg.data.Api
 import com.localtg.data.Dialog
@@ -70,9 +69,10 @@ import com.localtg.data.DialogView
 import com.localtg.data.Item
 import com.localtg.data.friendlyError
 import com.localtg.ui.formatDate
-import com.localtg.ui.tg.toItem
+import com.localtg.ui.toItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -92,7 +92,6 @@ private enum class QuickFilter(val label: String) { ALL("全部"), FRESH("有更
  *  - SeamlessCard 列表或 2-4 列封面网格,点击通过一镜到底无缝展开进入详情页;
  *  - 接入 [HomeSearchOverlay] 玻璃搜索浮层。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoldersScreen(
     c: AppContainer,
@@ -260,7 +259,7 @@ fun FoldersScreen(
                 )
             }
             GlassToolbarIconButton(
-                icon = Icons.Rounded.Sort,
+                icon = Icons.AutoMirrored.Rounded.Sort,
                 description = "排序与筛选",
                 onClick = { sortSheetOpen = true },
             )
@@ -332,7 +331,7 @@ fun FoldersScreen(
             }
         } else Modifier
 
-        PullToRefreshBox(
+        PullToRefresh(
             isRefreshing = refreshing,
             onRefresh = {
                 refreshing = true
@@ -341,6 +340,8 @@ fun FoldersScreen(
                     recentViews = c.viewState.recentViews()
                 }
             },
+            contentPadding = PaddingValues(top = padding.calculateTopPadding()),
+            topAppBarScrollBehavior = scroll,
             modifier = Modifier.fillMaxSize().then(swipeMod),
         ) {
             HyperList(padding, scroll, state = listState, verticalGap = 12.dp) {
@@ -362,7 +363,7 @@ fun FoldersScreen(
                             items(driveOrder, key = { it }) { drv ->
                                 val on = drv == selectedDrive
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(50))
+                                    Modifier.clip(Capsule())
                                         .background(if (on) scheme.primary else scheme.surfaceContainer)
                                         .clickable {
                                             if (!on) {
@@ -439,7 +440,7 @@ fun FoldersScreen(
                             opts.forEach { (qf, title) ->
                                 val on = qf == quickFilter
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(50))
+                                    Modifier.clip(Capsule())
                                         .background(if (on) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainer)
                                         .clickable {
                                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

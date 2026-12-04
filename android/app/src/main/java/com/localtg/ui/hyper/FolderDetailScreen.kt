@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewStream
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +88,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -622,7 +622,7 @@ fun FolderDetailScreen(
                 if (edgeBusy == "prev") {
                     item("loading_prev") {
                         Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = scheme.primary)
+                            InfiniteProgressIndicator(Modifier.size(22.dp), color = scheme.primary)
                         }
                     }
                 }
@@ -633,7 +633,7 @@ fun FolderDetailScreen(
                             if (loading && error == null) {
                                 SeamlessCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(32.dp)) {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(Modifier.size(28.dp), color = scheme.primary)
+                                        InfiniteProgressIndicator(Modifier.size(28.dp), color = scheme.primary)
                                     }
                                 }
                             } else {
@@ -797,7 +797,7 @@ fun FolderDetailScreen(
                 if (edgeBusy == "next") {
                     item("loading_next") {
                         Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = scheme.primary)
+                            InfiniteProgressIndicator(Modifier.size(22.dp), color = scheme.primary)
                         }
                     }
                 }
@@ -1030,7 +1030,7 @@ private fun FolderHistorySheet(
             )
             if (loading) {
                 Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), color = scheme.primary)
+                    InfiniteProgressIndicator(Modifier.size(22.dp), color = scheme.primary)
                 }
             } else if (error != null) {
                 Text(error.orEmpty(), style = MiuixTheme.textStyles.body2, color = Color(0xFFE53935))

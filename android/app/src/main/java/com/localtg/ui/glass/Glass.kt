@@ -27,7 +27,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
-import com.localtg.ui.tg.LocalSettings
+import com.localtg.ui.LocalSettings
 
 /**
  * 液态玻璃(见 docs/17):浮在内容上面的部件采样它下面的内容,做 模糊 + 饱和度 +(小部件)透镜折射、高光、阴影,再盖一层淡膜。

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -217,6 +217,7 @@ fun ViewerSettingsPage(c: AppContainer, onBack: () -> Unit) {
                             valueText = "%.1f dp".format(thickness),
                             valueRange = 0.5f..12f,
                             steps = 22,
+                            defaultValue = 4f,
                             onValueChangeFinished = { c.settings.update { copy(slideshowBarThickness = thickness) } },
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -460,7 +461,7 @@ fun CodecsInfoPage(onBack: () -> Unit) {
             if (list == null) {
                 item("load") {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(26.dp), color = scheme.primary)
+                        InfiniteProgressIndicator(Modifier.size(26.dp), color = scheme.primary)
                     }
                 }
             } else {

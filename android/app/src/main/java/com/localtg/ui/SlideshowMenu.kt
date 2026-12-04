@@ -2,8 +2,7 @@ package com.localtg.ui
 
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import top.yukonga.miuix.kmp.basic.Slider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.localtg.AppContainer

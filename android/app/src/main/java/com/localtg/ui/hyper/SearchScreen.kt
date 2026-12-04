@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,9 +54,10 @@ import com.localtg.AppContainer
 import com.localtg.data.Dialog
 import com.localtg.data.Item
 import com.localtg.data.friendlyError
-import com.localtg.ui.tg.toItem
+import com.localtg.ui.toItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -299,7 +299,7 @@ fun SearchScreen(
                 if (loading) {
                     item("loading") {
                         Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(28.dp), color = scheme.primary)
+                            InfiniteProgressIndicator(Modifier.size(28.dp), color = scheme.primary)
                         }
                     }
                 } else if (error != null) {
@@ -357,7 +357,7 @@ fun SearchScreen(
                 if (loading) {
                     item("more") {
                         Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = scheme.primary)
+                            InfiniteProgressIndicator(Modifier.size(22.dp), color = scheme.primary)
                         }
                     }
                 }

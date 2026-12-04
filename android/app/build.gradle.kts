@@ -14,8 +14,8 @@ android {
         applicationId = "com.localtg"
         minSdk = 26
         targetSdk = 37
-        versionCode = 107
-        versionName = "7.0.0"
+        versionCode = 108
+        versionName = "7.1.0"
         // 发布版只带 arm64(真机,LSFG 原生库),调试版再加 x86_64(模拟器)
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -81,7 +81,6 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -112,6 +111,7 @@ dependencies {
     implementation("me.saket.telephoto:zoomable-image-coil3:0.19.0")
     // 液态玻璃(顶栏 / 悬浮底栏 / 按钮):Kyant 的 backdrop 库,Apache-2.0。Convx、Square 底层也是它(它们本身是 GPL,只参考做法)
     implementation("io.github.kyant0:backdrop:2.0.1")
+    implementation("io.github.kyant0:shapes:1.2.0")
 
 
     implementation("androidx.media3:media3-exoplayer:1.11.1")

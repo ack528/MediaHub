@@ -4,9 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.localtg.data.slideBarBounds
 import com.localtg.data.slideBarThickness
 import com.localtg.data.slideCountdownText
-import com.localtg.ui.tg.TgIcons
+import androidx.compose.ui.unit.dp
 
 /** Draw-only overlay: no touch region covers the image or video. Preview uses the same geometry. */
 @Composable

@@ -70,6 +70,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.kyant.shapes.RoundedRectangle
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -145,7 +146,7 @@ fun SeamlessCard(
     CompositionLocalProvider(LocalSeamlessCard provides geometry) {
         val tracked = modifier.onGloballyPositioned { geometry.coordinates = it }
         if (style == HyperInterfaceStyle.COLOR) {
-            val shape = remember(effectiveRadius) { RoundedCornerShape(effectiveRadius) }
+            val shape = remember(effectiveRadius) { RoundedRectangle(effectiveRadius) }
             Column(
                 tracked.fillMaxWidth().clip(shape).background(colors.color)
                     .then(
